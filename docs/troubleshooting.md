@@ -18,7 +18,7 @@ Wrong-looking output without an error is covered in [tips.md](tips.md) and the s
 |---|---|
 | `robotdlss: command not found` | the virtual environment is not active, or the package is not installed. `source .venv/bin/activate`, or use `python -m robotdlss` |
 | `ModuleNotFoundError: No module named 'robotdlss'` | run `uv pip install -e ".[video]"` from the repository root, inside the environment |
-| `info` prints `torch is not installed` | `uv pip install torch --index-url https://download.pytorch.org/whl/cu129` |
+| `info` prints `torch is not installed` | `uv pip install torch==2.13.0 --index-url https://download.pytorch.org/whl/cu129` |
 | `info` prints `cuda available False` | CPU-only torch build, no GPU, or a driver problem. Reinstall torch from the `cu129` index; check `nvidia-smi` |
 | `info` prints `<package>: not installed` for `diffusers`, `transformers`, `peft` or `safetensors` | incomplete install: `uv pip install -e ".[video]"` again |
 | `info` prints `triton: not installed` | Triton comes with the Linux CUDA builds of torch and is needed for `speed="fast"` only. Reinstall torch from the `cu129` index, or use `balanced` |

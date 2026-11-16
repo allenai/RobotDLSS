@@ -31,7 +31,7 @@ The rest of this section is written for the agent. Execute the steps in order. D
    ```bash
    uv venv --python 3.12
    source .venv/bin/activate
-   uv pip install torch --index-url https://download.pytorch.org/whl/cu129
+   uv pip install torch==2.13.0 --index-url https://download.pytorch.org/whl/cu129
    uv pip install -e ".[video]"
    ```
 
@@ -144,7 +144,7 @@ The rest of this section is written for the agent. Execute the steps in order. D
    cd RobotDLSS
    uv venv --python 3.12
    source .venv/bin/activate
-   uv pip install torch --index-url https://download.pytorch.org/whl/cu129
+   uv pip install torch==2.13.0 --index-url https://download.pytorch.org/whl/cu129
    uv pip install -e ".[video]"
    hf auth login
    python -m robotdlss info

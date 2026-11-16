@@ -43,7 +43,7 @@ git clone https://github.com/allenai/RobotDLSS.git
 cd RobotDLSS
 uv venv --python 3.12
 source .venv/bin/activate
-uv pip install torch --index-url https://download.pytorch.org/whl/cu129
+uv pip install torch==2.13.0 --index-url https://download.pytorch.org/whl/cu129
 uv pip install -e ".[video]"
 ```
 
@@ -53,7 +53,7 @@ With `pip`:
 git clone https://github.com/allenai/RobotDLSS.git
 cd RobotDLSS
 python3 -m venv .venv && source .venv/bin/activate
-pip install torch --index-url https://download.pytorch.org/whl/cu129
+pip install torch==2.13.0 --index-url https://download.pytorch.org/whl/cu129
 pip install -e ".[video]"
 ```
 
