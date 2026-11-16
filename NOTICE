@@ -1,0 +1,16 @@
+RobotDLSS
+Copyright (c) the RobotDLSS authors.
+
+Third-party components
+
+* FLUX.2 [klein] 4B (Black Forest Labs), Apache License 2.0.  The rendering head is a LoRA fine-tune of its transformer;
+  the frozen transformer and VAE weights are downloaded from the model's own repository
+  (https://huggingface.co/black-forest-labs/FLUX.2-klein-4B) and are not redistributed here.
+* DINOv3 ViT-L/16 (Meta Platforms, Inc.), DINOv3 License.  The released RobotDLSS weights contain a fine-tuned copy of
+  this backbone; that part of the weights is a derivative work and is subject to the DINOv3 License
+  (https://github.com/facebookresearch/dinov3/blob/main/LICENSE.md).
+* PyTorch, diffusers, transformers, peft, safetensors, huggingface_hub, NumPy, OpenCV: see their own licenses.
+
+Trademark
+
+DLSS is a trademark of NVIDIA Corporation.  This project is not affiliated with or endorsed by NVIDIA.

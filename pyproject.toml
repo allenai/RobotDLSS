@@ -1,0 +1,44 @@
+[build-system]
+requires = ["setuptools>=68"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "robotdlss"
+version = "0.1.0"
+description = "RobotDLSS: sim-to-real rendering from reference images (inference)"
+readme = "README.md"
+requires-python = ">=3.10"
+authors = [{ name = "RobotDLSS authors" }]
+dependencies = [
+  "torch>=2.6",
+  "numpy>=1.26",
+  "opencv-python-headless>=4.9",
+  "diffusers>=0.39",
+  "transformers>=4.57,<5",
+  "peft>=0.17",
+  "safetensors>=0.4",
+  "huggingface_hub>=0.34",
+  "jaxtyping>=0.2.30",
+  "pyyaml>=6",
+]
+
+[project.optional-dependencies]
+video = ["av>=12"]
+dev = ["pytest>=8", "ruff>=0.6"]
+
+[project.scripts]
+robotdlss = "robotdlss.cli:main"
+
+[project.urls]
+Code = "https://github.com/allenai/RobotDLSS"
+Model = "https://huggingface.co/allenai/RobotDLSS"
+Data = "https://huggingface.co/datasets/allenai/RobotDLSS-MolmoSpaces"
+
+[tool.setuptools.packages.find]
+include = ["robotdlss*"]
+
+[tool.setuptools.package-data]
+robotdlss = ["_core/assets/*.json"]
+
+[tool.ruff]
+line-length = 120
