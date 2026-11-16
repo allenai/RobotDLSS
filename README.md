@@ -135,7 +135,7 @@ ids. The exact formats are in [docs/inputs.md](docs/inputs.md); the reference ph
 | item | requirement |
 |---|---|
 | GPU | one NVIDIA GPU; about 17 GiB of GPU memory for one camera at 448 x 256; a 24 GB card or larger recommended |
-| GPUs tested | H100, B200, A100 |
+| GPUs tested | H100 with this package; B200 and A100 with the same model code before it was packaged |
 | OS | Linux |
 | Python | 3.10 or newer; 3.12 tested |
 | PyTorch | 2.13.0, CUDA 12.9 build (`cu129`) tested |
@@ -163,8 +163,8 @@ Peak GPU memory for a 128-frame clip: 16.5 GiB for one camera, 27.7 GiB for thre
 
 Input preparation on the CPU (image resize, surface normals from depth) is extra: about 26 ms per camera-frame for
 896 x 512 inputs. Pass the simulator's normals to skip the most expensive part.
-The first clip of each new layout warms up: about 1 minute with `fast` in this test (more for larger pictures) and
-20 to 40 seconds with `balanced`.
+The first clip of each new layout warms up: 1 to 3 minutes with `fast` (about 3 minutes for the 3-camera example
+clip in a new environment) and 10 to 40 seconds with `balanced`.
 See [docs/tips.md](docs/tips.md#batch-rendering-with-speedfast) before a large batch job.
 
 ## What is released
