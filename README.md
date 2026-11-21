@@ -208,6 +208,8 @@ Use the public API only. Names inside `robotdlss/_core/` may change without noti
 
 Research use; see `LICENSE` and `NOTICE`. The licence texts are not final.
 
+- The dependencies are not part of this repository; you install them as requirements.
+  [`THIRD_PARTY_NOTICES.md`](THIRD_PARTY_NOTICES.md) lists them with their licences and notices.
 - The weights include a fine-tuned DINOv3 ViT-L backbone. The DINOv3 License applies to that part.
 - FLUX.2 [klein] 4B is downloaded from its own repository
   ([`black-forest-labs/FLUX.2-klein-4B`](https://huggingface.co/black-forest-labs/FLUX.2-klein-4B)) and is licensed

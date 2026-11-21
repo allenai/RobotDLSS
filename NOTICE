@@ -9,7 +9,8 @@ Third-party components
 * DINOv3 ViT-L/16 (Meta Platforms, Inc.), DINOv3 License.  The released RobotDLSS weights contain a fine-tuned copy of
   this backbone; that part of the weights is a derivative work and is subject to the DINOv3 License
   (https://github.com/facebookresearch/dinov3/blob/main/LICENSE.md).
-* PyTorch, diffusers, transformers, peft, safetensors, huggingface_hub, NumPy, OpenCV: see their own licenses.
+* Python dependencies (PyTorch, diffusers, transformers, peft, safetensors, huggingface_hub, NumPy, OpenCV and others):
+  not redistributed here; THIRD_PARTY_NOTICES.md lists them with their licenses and notices.
 
 Trademark
 
