@@ -2,7 +2,7 @@
 
 After this page you can export one simulated episode from your simulator in the format RobotDLSS reads, and verify it.
 
-One *clip* is one episode: 1 to 3 cameras with the same number of frames, plus one set of reference photos
+One *clip* is one episode: 1 to 5 cameras with the same number of frames, plus one set of reference photos
 ([references.md](references.md)). Give it either as a folder on disk or as `robotdlss.View` objects in Python.
 Both carry the same fields.
 

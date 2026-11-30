@@ -6,7 +6,7 @@ After this page you can call every public function of the `robotdlss` package wi
 from robotdlss import RobotDLSS, View, Clip, load_clip, save_clip, save_outputs, __version__
 ```
 
-Version documented here: `0.1.0`. Array formats and conventions are defined in [inputs.md](inputs.md); this page
+Version documented here: `0.2.0`. Array formats and conventions are defined in [inputs.md](inputs.md); this page
 lists signatures and behaviour.
 
 ## `View`
@@ -78,7 +78,7 @@ model = RobotDLSS.from_pretrained("weights/robotdlss", "weights/flux2-klein-4b",
 def render(self, views: list, references: str, fps: float | None = None, times=None, short_side: int = 256,
            temporal: bool = True, convention: str = "opencv", max_refs: int = 8, aligned: bool = True,
            infill: bool = True, reanchor_every_s: float | None = None, pad_to: int | None = None,
-           on_frame=None, return_info: bool = False)
+           on_frame=None, return_info: bool = False, memory: bool = True)
 ```
 
 Renders one clip. All views of one call are rendered together and attend to each other: pass the cameras of one
@@ -86,12 +86,13 @@ episode in one call.
 
 | parameter | meaning |
 |---|---|
-| `views` | list of `View`, 1 to 3 cameras, all with the same number of frames `T`; names must be unique |
+| `views` | list of `View`, 1 to 5 cameras (5 tested on an 80 GB GPU), all with the same number of frames `T`; names must be unique |
 | `references` | path of a folder with `refs.json` and the reference photos ([references.md](references.md)) |
 | `fps` | frame rate in Hz. Give `fps` or `times`; with neither, 10 fps is assumed |
 | `times` | time of every frame in seconds, length `T`; takes precedence over `fps` |
 | `short_side` | render resolution, a multiple of 16. `256` is the training resolution and the fastest; `384` and `512` are sharper and cost more per frame |
 | `temporal` | `True`: frames are rendered as a stream; each frame reads the first output frame and the previous one, which keeps textures stable over time. `False`: every frame on its own |
+| `memory` | with `temporal=True`: the long-term memory. Every camera keeps a bank of its own earlier output frames (one stored about every second, or when the camera has turned or moved noticeably; up to 32, older ones thinned out), and every frame reads it, so a region that comes back into view looks as it did before. The bank lives for one call: render a long episode in one call ([tips.md](tips.md#long-clips)). `False`: only the first and the previous output frame are read |
 | `convention` | axis convention of `cam_to_world` and `normal`: `"opencv"` (+x right, +y down, +z forward) or `"opengl"` (+x right, +y up, looking along -z; MuJoCo's `cam_xmat`) |
 | `max_refs` | at most this many references are used, in the order of `refs.json`. Default 8; the model was trained with up to 8 |
 | `aligned` | use a same-camera reference (`camera_of` in `refs.json`) as the aligned frame of that view |
@@ -118,6 +119,7 @@ dictionary:
 | `prepare_s` | seconds spent building the inputs |
 | `render_s` | seconds spent rendering, including warm-up or compilation |
 | `ms_per_camera_frame` | `render_s` per rendered camera-frame, in milliseconds (padded length) |
+| `memory` | `{"used": bool, "cameras": {name: {"entries": n, "times": [...]}}}`: whether the long-term memory was on, and per camera the frames in its bank at the end of the clip (their times in seconds) |
 
 Raises `ValueError` when views differ in length, view names repeat, `cam_to_world` has a wrong shape, or
 `convention` is unknown.
@@ -129,6 +131,16 @@ out, info = model.render(
     references="my_clip/refs", fps=15, convention="opengl", short_side=256, return_info=True)
 front = out["front"]          # (T, 256, 448, 3) uint8 for 16:9 input
 ```
+
+## `RobotDLSS.release`
+
+```python
+def release(self) -> None
+```
+
+Returns the GPU memory of the last clip to the driver; the model and the compiled programs stay loaded. `render`
+already frees a clip's inputs and outputs when it ends, but PyTorch keeps the freed memory cached for the next clip.
+Call `release()` between long clips when another program on the same GPU needs that memory.
 
 ## `RobotDLSS.render_clip`
 
@@ -144,7 +156,7 @@ Loads a clip folder, renders it and, with `out_dir`, writes the result.
 | `out_dir` | when given: `<out_dir>/<camera>.mp4` per camera (or PNG frames) and `<out_dir>/render_info.json` |
 | `max_frames` | render only the first `max_frames` frames; `0` = all |
 | `video` | `True`: mp4; `False`: PNG frames in `<out_dir>/<camera>/000000.png ...` |
-| `**kw` | passed to `render`: `short_side`, `temporal`, `max_refs`, `aligned`, `infill`, `reanchor_every_s`, `pad_to`, `on_frame` |
+| `**kw` | passed to `render`: `short_side`, `temporal`, `memory`, `max_refs`, `aligned`, `infill`, `reanchor_every_s`, `pad_to`, `on_frame` |
 
 Always returns `(frames, info)` as `render` with `return_info=True`. `times` and `convention` are taken from
 `clip.json`. Passing `times`, `convention` or `return_info` raises
@@ -243,7 +255,7 @@ hf download black-forest-labs/FLUX.2-klein-4B --include "model_index.json" "tran
   independent and flicker ([tips.md](tips.md#not-available-yet)).
 - **Off-centre principal point, non-square pixels, lens distortion.** Resample the images first.
 - **Camera parameters for references** other than `camera_of`.
-- **More than 8 references, more than 3 cameras per call.**
+- **More than 8 references.** More than 5 cameras per call has not been tested.
 - **Training and fine-tuning code.**
 
 ## Related pages

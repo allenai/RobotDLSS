@@ -72,3 +72,39 @@ def test_batch_builds(tmp_path):
     assert len(times) == 3 and info["refs_used"] == ["scene.png", "obj.png"]
     g = next(iter(batch["views"].values()))
     assert g["src_rgb"].shape[1] == 3
+
+
+def test_same_file_twice_keeps_aligned_frame(tmp_path):
+    """A photo listed twice in refs.json (as a static camera's aligned frame and as an overview) keeps both roles."""
+    pytest.importorskip("torch")
+    from robotdlss._core import inputs
+
+    d = _clip(tmp_path)
+    refs = json.loads((d / "refs" / "refs.json").read_text())["refs"]
+    refs = [dict(file="scene.png", kind="frame", camera_of="front")] + refs
+    (d / "refs" / "refs.json").write_text(json.dumps({"refs": refs}))
+    c = load_clip(str(d))
+    v = c.views[0]
+    packed = inputs.view(v.rgb, depth=v.depth, iid=v.ids, focal=v.focal, c2w=np.repeat(np.eye(4)[None], 3, 0),
+                         times=c.times, static=True)
+    packed["name"] = "front"
+    batch, times, info = inputs.build_batch([packed], c.references, short_side=96)
+    assert info["aligned"] == ["scene.png"] and len(info["refs_used"]) == 3
+
+
+def test_moving_camera_photo_is_not_aligned(tmp_path):
+    """A photo with camera_of = a MOVING view is used as an overview, never as that view's aligned frame."""
+    pytest.importorskip("torch")
+    from robotdlss._core import inputs
+
+    d = _clip(tmp_path)
+    refs = json.loads((d / "refs" / "refs.json").read_text())["refs"]
+    refs = [dict(file="scene.png", kind="frame", camera_of="front")] + refs
+    (d / "refs" / "refs.json").write_text(json.dumps({"refs": refs}))
+    c = load_clip(str(d))
+    v = c.views[0]
+    packed = inputs.view(v.rgb, depth=v.depth, iid=v.ids, focal=v.focal, c2w=np.repeat(np.eye(4)[None], 3, 0),
+                         times=c.times, static=False)
+    packed["name"] = "front"
+    batch, times, info = inputs.build_batch([packed], c.references, short_side=96)
+    assert info["aligned"] == []

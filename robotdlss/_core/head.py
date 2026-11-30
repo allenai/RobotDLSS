@@ -45,6 +45,32 @@ def lora_targets(transformer: nn.Module) -> list:
     return names
 
 
+def tiny_transformer():
+    from diffusers import Flux2Transformer2DModel
+
+    return Flux2Transformer2DModel(
+        patch_size=1,
+        in_channels=128,
+        num_layers=1,
+        num_single_layers=1,
+        attention_head_dim=16,
+        num_attention_heads=2,
+        joint_attention_dim=24,
+        timestep_guidance_channels=32,
+        mlp_ratio=2.0,
+        axes_dims_rope=(4, 4, 4, 4),
+        guidance_embeds=False,
+    )
+
+
+def tiny_vae():
+    from diffusers import AutoencoderKLFlux2
+
+    return AutoencoderKLFlux2(
+        block_out_channels=(8, 8, 16, 16), layers_per_block=1, latent_channels=32, norm_num_groups=4
+    )
+
+
 COND_KEY = "_robotdlss_cond"
 COND2_KEY = "_robotdlss_cond_src"
 
@@ -152,7 +178,10 @@ class FluxGenerator(nn.Module):
             )
             vae = AutoencoderKLFlux2.from_pretrained(cfg.path, subfolder="vae", torch_dtype=torch.float32)
         else:
-            raise NotImplementedError("this code path is not part of the RobotDLSS inference release")
+            transformer, vae = (tiny_transformer(), tiny_vae())
+            with torch.no_grad():
+                vae.bn.running_mean.uniform_(-0.5, 0.5)
+                vae.bn.running_var.uniform_(0.5, 2.0)
         inner = transformer.inner_dim
         transformer.requires_grad_(False)
         if cfg.train == "lora":

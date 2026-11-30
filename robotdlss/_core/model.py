@@ -84,9 +84,21 @@ class RobotDLSSModel(MSTREAM.StreamModelBase):
         raise NotImplementedError("this code path is not part of the RobotDLSS inference release")
 
     def _call_generator(
-        self, batch, enc, key, feat, grid, idx, contexts, eval_noise_rows=False, cached=None, store=None
+        self, batch, enc, key, feat, grid, idx, contexts, eval_noise_rows=False, cached=None, store=None, memory=None
     ):
-        res = super()._call_generator(batch, enc, key, feat, grid, idx, contexts, eval_noise_rows, cached, store)
+        res = super()._call_generator(
+            batch,
+            enc,
+            key,
+            feat,
+            grid,
+            idx,
+            contexts,
+            eval_noise_rows,
+            cached,
+            store,
+            **{"memory": memory} if memory is not None else {},
+        )
         cap = self.__dict__.get("_capture")
         if cap is not None and (not eval_noise_rows):
             raise NotImplementedError("this code path is not part of the RobotDLSS inference release")

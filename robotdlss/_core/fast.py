@@ -1,5 +1,6 @@
 from __future__ import annotations
 import dataclasses
+import time
 import torch
 from . import fast_head as FGEN
 from . import stream as S
@@ -175,7 +176,10 @@ def lean_block_forward(block, x, context, offset, skip_film: bool):
     )
     x = x + gate["reference_detail"] * read
     if block.use_film and (not skip_film):
-        raise NotImplementedError("this code path is not part of the RobotDLSS inference release")
+        gamma, beta = block.film_scale_shift(read).chunk(2, -1)
+        normed = norm["film"](x)
+        write = torch.sigmoid(block.film_write(torch.cat([normed, read], -1)))
+        x = x + gate["film"] * write * (gamma * normed + beta)
     return (x + gate["mlp"] * block.mlp(norm["mlp"](x)), evidence)
 
 
@@ -351,6 +355,35 @@ class FastPath:
         info = dict(skip_film=getattr(self.fused, "skip_film", None))
         self.log(f"[fast] installed {dataclasses.asdict(o)} {info}")
 
+    def uninstall(self):
+        tr = self.model.trunk
+        for rda, old, stats in self._stats_saved:
+            if old is None:
+                rda.__dict__.pop("note_ignore_stats", None)
+            else:
+                rda.note_ignore_stats = old
+            rda.gate_stats = stats
+        tr.blocks, tr.offset_networks, tr.decoder_layers = (
+            self._saved["blocks"],
+            self._saved["offsets"],
+            self._saved["decoder_layers"],
+        )
+        tr.encode_source = self._saved["encode_source"]
+        if self.ctx_cache is not None:
+            self.ctx_cache.uninstall()
+        if self.cache is not None:
+            tr.reference_groups, tr.summarizer.forward = (self.cache._groups_fn, self.cache._summ_fn)
+        if self.fgen is not None:
+            FGEN.uninstall(self.model, self.fgen)
+        if self._noise_saved is not None:
+            from . import model_temporal as MTEMP
+
+            MTEMP.eval_noise = self._noise_saved
+        if self._layout_saved is not None:
+            from . import batching as R
+
+            R.ViewLayout.of = self._layout_saved
+
     def reset(self):
         if self.cache is not None:
             self.cache.reset()
@@ -364,33 +397,6 @@ class FastPath:
         from . import batching as R
 
         return R.to_float(batch, device) if self.opts.gpu_clip else batch
-
-    @torch.no_grad()
-    def render(
-        self,
-        batch,
-        times,
-        mode: str = "R+A",
-        device=None,
-        on_frame=None,
-        anchor_every_s=None,
-        keep_on_gpu: bool = False,
-    ) -> dict:
-        device = device or torch.device("cuda")
-        self.reset()
-        b = self.prepare(batch, device)
-        out = S.stream(
-            self.model,
-            b,
-            times,
-            device,
-            context=mode == "R+A",
-            anchor_every_s=anchor_every_s,
-            on_frame=on_frame,
-            cache=None,
-            keep_on_gpu=keep_on_gpu,
-        )
-        return out
 
     def stats(self) -> dict:
         raise NotImplementedError("this code path is not part of the RobotDLSS inference release")

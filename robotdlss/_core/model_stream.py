@@ -19,9 +19,12 @@ class StreamModelBase(MTEMP.TemporalModel):
             return super().encode(batch, *a, **kw)
 
     def _call_generator(
-        self, batch, enc, key, feat, grid, idx, contexts, eval_noise_rows=False, cached=None, store=None
+        self, batch, enc, key, feat, grid, idx, contexts, eval_noise_rows=False, cached=None, store=None, memory=None
     ):
+        mk = {"memory": memory} if memory is not None else {}
         labels = (self.__dict__.get("_cgate_rows") or {}).get(key)
         if labels is None or not CG.COLLECT["on"]:
-            return super()._call_generator(batch, enc, key, feat, grid, idx, contexts, eval_noise_rows, cached, store)
+            return super()._call_generator(
+                batch, enc, key, feat, grid, idx, contexts, eval_noise_rows, cached, store, **mk
+            )
         raise NotImplementedError("this code path is not part of the RobotDLSS inference release")

@@ -102,6 +102,11 @@ def cast_trained_bf16(gen) -> list:
     return saved
 
 
+def restore_casts(saved: list) -> None:
+    for p, data in saved:
+        p.data = data
+
+
 def quantize_fp8(transformer) -> int:
     raise NotImplementedError("this code path is not part of the RobotDLSS inference release")
 
@@ -192,131 +197,7 @@ class FastGenerator:
         store=None,
         return_tokens=False,
     ):
-        gen, cfg = (self.gen, self.gen.cfg)
-        context, cached = (context or [], cached or [])
-        if (
-            prompt is not None
-            or bind is not None
-            or cfg.inst_dim > 0
-            or (not cfg.source_tokens)
-            or (gen.block_cond is None)
-            or (gen.feat_target is None)
-            or (gen.feat_source is None)
-            or (len(context) > 1)
-            or ((steps or cfg.steps) != 1)
-            or self.gen.training
-            or (getattr(gen, "cgate_w", None) is not None)
-        ):
-            self.calls["fallback"] += 1
-            return self.orig_forward(
-                src_rgb,
-                feat,
-                grid,
-                steps,
-                noise,
-                infill,
-                aligned,
-                aligned_valid,
-                inst,
-                prompt,
-                bind,
-                context=context or None,
-                cached=cached or None,
-                store=store,
-                return_tokens=return_tokens,
-            )
-        self.calls["fast"] += 1
-        n, _, height, width = src_rgb.shape
-        m = cfg.multiple
-        pad_h, pad_w = (-height % m, -width % m)
-        pixels = F.pad(src_rgb.float() * 2 - 1, (0, pad_w, 0, pad_h), mode="replicate")
-        z_src = self.run_encode(pixels, key=None)
-        _, c, h, w = z_src.shape
-        feat = feat.transpose(1, 2).reshape(n, feat.shape[-1], *grid)
-        if (h, w) != tuple(grid):
-            feat = F.pad(feat, (0, w - grid[1], 0, h - grid[0]), mode="replicate")
-        feat = feat.flatten(2).transpose(1, 2)
-        src_tokens = z_src.flatten(2).transpose(1, 2)
-        device = src_tokens.device
-        if noise is not None:
-            x = noise.to(src_tokens.dtype)
-        else:
-            raise NotImplementedError("this code path is not part of the RobotDLSS inference release")
-        n_img = x.shape[1]
-        extra = [gen.feat_target(feat.float()), gen.feat_source(feat.float())]
-        mm = None
-        if gen.mask_embed is not None:
-            zeros = torch.zeros(n, 1, height, width, device=device)
-            mm = torch.cat(
-                [
-                    infill.float() if infill is not None else zeros,
-                    aligned_valid.float() if aligned_valid is not None else zeros,
-                ],
-                1,
-            )
-            mm = F.pad(mm, (0, pad_w, 0, pad_h))
-            m_tok = gen.mask_embed(mm).flatten(2).transpose(1, 2)
-            extra = [e + m_tok.to(e.dtype) for e in extra]
-            if aligned is not None and aligned_valid is not None and bool(aligned_valid.any()):
-                a_pix = F.pad(aligned.float() * 2 - 1, (0, pad_w, 0, pad_h), mode="replicate")
-                a_tok = gen.encode(a_pix).flatten(2).transpose(1, 2)
-                cover = F.avg_pool2d(mm[:, 1:2], 16).flatten(1)[..., None]
-                extra[0] = extra[0] + (gen.aligned_embed(a_tok) * cover).to(extra[0].dtype)
-        kv_groups = [g["kv"] for g in cached]
-        if context:
-            g = context[0]
-            z = g["z"].to(src_tokens.dtype)
-            if z.shape[1] != h * w:
-                raise ValueError(f"context group {g['role']}: {z.shape[1]} tokens, the view has {h * w}")
-            gx = gen.context_extra(g, n, h * w, device).to(extra[0].dtype)
-            from . import head_context as FCX
-
-            self._ghw = (h, w, FCX.ROLE_T[g["role"]])
-            self.core.constants(float(gen.ctx_cfg.ref_timestep), device, n)
-            self.core.group_rope(h, w, self._ghw[2], device)
-            if self.engines is not None:
-                runner = self.engines.get("group", n, self._ghw, [z, gx], float(gen.ctx_cfg.ref_timestep))
-                out = runner(z, gx)
-            else:
-                out = self.run_group(z, gx, key=self._ghw)
-            L = len(out) // 2
-            if (self.cfg.graphs or self.engines is not None) and store is not None:
-                out = tuple((t.clone() for t in out))
-            rec = {"role": g["role"], "kv": {i: (out[i], out[L + i]) for i in range(L)}}
-            kv_groups.append(rec["kv"])
-            if store is not None:
-                store.append(rec)
-        bc = gen.block_cond
-        mask_share = (
-            F.avg_pool2d(mm.float(), 16).flatten(2).transpose(1, 2)
-            if mm is not None
-            else feat.new_zeros(n, feat.shape[1], 2)
-        )
-        cond = F.silu(bc["feat"](bc["norm"](feat.float())) + bc["mask"](mask_share.float()))
-        cond = torch.cat([cond, cond], 1)
-        kv = ()
-        for grp in kv_groups:
-            n_layers = len(grp)
-            kv += tuple((grp[i][0] for i in range(n_layers))) + tuple((grp[i][1] for i in range(n_layers)))
-        sig = self.sigmas(steps or cfg.steps, n_img)
-        hidden = torch.cat([x, src_tokens], 1)
-        self._hw = (h, w, self.core.constants(1.0, device, n)["n_txt"])
-        self.core.current_rope(h, w, self._hw[2], device)
-        ex = torch.cat(extra, 1)
-        if self.engines is not None and kv:
-            raise NotImplementedError("this code path is not part of the RobotDLSS inference release")
-        else:
-            v = self.run_current(hidden, ex, cond, *kv, key=self._hw)
-        x = x.float() + (sig[1] - sig[0]) * v
-        z0 = x.transpose(1, 2).reshape(n, c, h, w)
-        image = self.run_decode(z0, key=None)
-        img = ((image + 1) / 2)[..., :height, :width]
-        if self.cfg.graphs:
-            img = img.clone()
-        stats = {}
-        if return_tokens:
-            return (img, stats, z0.flatten(2).transpose(1, 2))
-        return (img, stats)
+        raise NotImplementedError("this code path is not part of the RobotDLSS inference release")
 
 
 def collections_counter():
@@ -326,14 +207,10 @@ def collections_counter():
 
 
 def install(model, cfg: FastConfig | None = None) -> FastGenerator:
-    cfg = cfg or FastConfig()
-    gen = model.generator
-    if cfg.merge_lora or cfg.fp8:
-        merge_lora(gen.transformer)
-    saved = cast_trained_bf16(gen) if cfg.cast_bf16 else []
-    if cfg.fp8:
-        quantize_fp8(gen.transformer)
-    fg = FastGenerator(gen, cfg)
-    fg.saved_casts = saved
-    gen.forward = fg
-    return fg
+    raise NotImplementedError("this code path is not part of the RobotDLSS inference release")
+
+
+def uninstall(model, fg: FastGenerator) -> None:
+    model.generator.forward = fg.orig_forward
+    restore_casts(fg.saved_casts)
+    fg.saved_casts = []

@@ -15,6 +15,9 @@ class ContextCache:
         self.const = None
         self.key = None
 
+    def uninstall(self):
+        self.trunk.trunk_context = self.orig
+
     def __call__(
         self, trunk, view_layout, cameras, query, reference_groups, history_groups, summaries, streaming, device
     ):

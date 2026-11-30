@@ -7,10 +7,12 @@
 RobotDLSS turns a simulated robot video into photorealistic frames that are pixel-aligned with the simulation.
 Inputs: the simulator's RGB (plus optional depth, instance ids and camera poses) and 1 to 8 reference photos of the
 target scene, robot and objects.
-One forward step per frame: 14.5 FPS of model computation on one H100 at 448 x 256.
+One forward step per frame: about 12 FPS for streamed video of one camera at 448 x 256 on one H100, with a long-term
+memory that keeps long videos consistent.
 Uses: turning simulated demonstrations into realistic training data for robot policies, and evaluating real-robot
 policies in simulation.
-This repository holds the inference code. The weights and a re-rendered dataset are on the Hugging Face Hub.
+This repository holds the inference code and a workflow that re-renders whole MuJoCo datasets. The weights and a
+re-rendered dataset are on the Hugging Face Hub.
 
 ![Simulated input, reference photos and the RobotDLSS output](docs/assets/teaser.jpg)
 
@@ -120,6 +122,20 @@ frames = out["front"]                                 # (T, 256, w, 3) uint8
 ids. The exact formats are in [docs/inputs.md](docs/inputs.md); the reference photos are described in
 [docs/references.md](docs/references.md).
 
+## Long videos
+
+Each camera keeps a long-term memory of its own earlier output frames while a clip streams (one stored about every
+second or after a large camera move, up to 32), and every frame reads it. Static regions and places the camera comes
+back to keep their look over long videos. Render a long episode in one `render` call: the memory lives for one call.
+See [docs/tips.md](docs/tips.md#long-clips).
+
+## Re-render a dataset
+
+`rerender/` re-renders a whole MuJoCo dataset in the MolmoSpaces layout: it replays the recorded states for depth
+and instance ids, generates reference pictures per episode with FLUX.2 [klein], renders all cameras of each episode
+together and writes videos with the original names plus a new split. One worker per GPU, resumable, also across
+machines. See [docs/rerender.md](docs/rerender.md).
+
 ## Documentation
 
 | page | what it covers |
@@ -127,9 +143,10 @@ ids. The exact formats are in [docs/inputs.md](docs/inputs.md); the reference ph
 | [docs/quickstart.md](docs/quickstart.md) | first render, with a coding agent or by hand |
 | [docs/inputs.md](docs/inputs.md) | the clip folder, the `View` fields, export recipes for MuJoCo, Isaac Lab, ManiSkill |
 | [docs/references.md](docs/references.md) | taking, labelling and listing reference photos (`refs.json`) |
-| [docs/tips.md](docs/tips.md) | failure modes ordered by impact, throughput rules, limits of the model |
+| [docs/tips.md](docs/tips.md) | failure modes ordered by impact, throughput rules, long clips and the long-term memory, limits of the model |
 | [docs/python-api.md](docs/python-api.md) | every public function and parameter |
 | [docs/cli.md](docs/cli.md) | `robotdlss render`, `check`, `info` |
+| [docs/rerender.md](docs/rerender.md) | re-rendering a whole MuJoCo dataset (MolmoSpaces layout) on one or many GPUs |
 | [docs/data.md](docs/data.md) | the re-rendered MolmoSpaces dataset |
 | [docs/troubleshooting.md](docs/troubleshooting.md) | install, GPU, compile, memory and Hub problems |
 | [examples/README.md](examples/README.md) | runnable scripts, including a MuJoCo exporter |
@@ -151,22 +168,24 @@ There is no CPU mode for practical use. `robotdlss check` and `robotdlss info` r
 
 ## Speed
 
-Measured on one H100, one camera, 448 x 256, 8 reference photos, after warm-up.
+Measured on one H100 through `render()` on a 128-frame clip with 8 reference photos, after warm-up. The numbers are
+the GPU part of one call: the model plus the copies to and from the GPU.
 
-| speed setting | mode | model computation only (the paper's protocol) | through `render()` |
+| speed setting | one camera at 448 x 256, streamed video (`temporal=True`, the default) | one camera, independent frames (`temporal=False`) | three cameras rendered jointly at short side 256 |
 |---|---|---|---|
-| `fast` (CUDA graphs + `torch.compile`) | streamed video (`temporal=True`, the default) | 14.5 FPS | 13 FPS |
-| `fast` | independent frames (`temporal=False`) | 16.9 FPS | 15 FPS |
-| `balanced` (CUDA graphs only) | streamed video | - | 9.3 FPS |
-| `reference` (plain PyTorch) | streamed video | 4.3 FPS | 4.0 FPS |
+| `fast` (CUDA graphs + `torch.compile`) | 11.8 FPS | 14.9 FPS | 56 ms per camera-frame |
+| `balanced` (CUDA graphs only) | 8.4 FPS | 10.8 FPS | 82 ms per camera-frame |
+| `exact` (eager PyTorch with caches) | 4.9 FPS | 6.2 FPS | 100 ms per camera-frame |
+| `reference` (plain PyTorch) | 3.5 FPS | 4.4 FPS | 131 ms per camera-frame |
 
-The `render()` column is the GPU part of one call on a 128-frame clip: the model plus the copies to and from the GPU.
-Three cameras rendered jointly at short side 256 take about 52 ms per camera-frame with `fast` (19 camera-frames per
-second) and 75 ms with `balanced`.
-Peak GPU memory for a 128-frame clip: 16.5 GiB for one camera, 27.7 GiB for three cameras.
+Streamed video includes the long-term memory; `memory=False` is about 5 to 10 % faster. Independent frames do not use
+the memory.
+Peak GPU memory for a 128-frame clip with `fast`: 16.2 GiB for one camera, 25.0 GiB for three cameras. GPU memory
+stays about the same for long clips: a 2048-frame clip (82 seconds) rendered at 11 FPS.
 
 Input preparation on the CPU (image resize, surface normals from depth) is extra: about 26 ms per camera-frame for
-896 x 512 inputs. Pass the simulator's normals to skip the most expensive part.
+896 x 512 inputs on a 128-frame clip, and about 10 minutes for the 2048-frame clip. Pass the simulator's normals to
+skip the most expensive part.
 The first clip of each new layout warms up: 1 to 3 minutes with `fast` (about 3 minutes for the 3-camera example
 clip in a new environment) and 10 to 40 seconds with `balanced`.
 See [docs/tips.md](docs/tips.md#batch-rendering-with-speedfast) before a large batch job.
@@ -186,6 +205,7 @@ Training code is not released.
 |---|---|
 | `robotdlss/` | the public API: `api.py` (`RobotDLSS`, `View`), `clip.py` (clip folders), `cli.py` (command line), `hub.py` (model files) |
 | `robotdlss/_core/` | the network and the fast path. Extracted automatically from our research code and reduced to the paths that inference uses; code paths outside the tested inference modes raise `NotImplementedError` |
+| `rerender/` | the dataset re-render workflow (`python -m rerender`); not part of the installed package |
 | `docs/` | the documentation, plain Markdown, with `llms.txt` |
 | `examples/` | example scripts; the example clip is unpacked here |
 | `skills/` | a Claude Code skill |

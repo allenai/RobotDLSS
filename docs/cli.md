@@ -24,6 +24,7 @@ robotdlss render my_clip --out out/my_clip
 | `--short-side N` | `256` | render resolution (256 fastest; 384 / 512 sharper) |
 | `--speed {fast,balanced,exact,reference}` | `fast` | execution path ([python-api.md](python-api.md#robotdlssfrom_pretrained)) |
 | `--per-frame` | off | render every frame on its own (no temporal context) |
+| `--no-memory` | off | do not use the long-term memory: each frame reads only the first and the previous output frame ([tips.md](tips.md#long-clips)) |
 | `--max-frames N` | `0` | read, check and render only the first `N` frames; `0` = all |
 | `--png` | off | write PNG frames instead of mp4 |
 | `--model PATH_OR_ID` | `allenai/RobotDLSS` | local folder or Hub id of the RobotDLSS weights |
@@ -57,7 +58,8 @@ Examples:
 ```bash
 robotdlss render examples/lab_clip --out out/test --speed balanced --max-frames 16 --png   # quick look
 robotdlss render my_clip --out out/my_clip --short-side 512 --speed balanced               # sharper
-robotdlss render my_clip --out out/my_clip --speed balanced --reanchor-every-s 10          # long clip
+robotdlss render my_clip --out out/my_clip --speed balanced                               # long clip: one call, memory on
+robotdlss render my_clip --out out/my_clip --speed balanced --reanchor-every-s 10          # long clip, content changes a lot
 robotdlss render my_clip --out out/my_clip --model weights/robotdlss --flux weights/flux2-klein-4b   # offline
 ```
 
@@ -166,7 +168,7 @@ folder where model files are cached, and the versions of `diffusers`, `transform
 and `av`. Exit code 0.
 
 ```text
-robotdlss 0.1.0, python 3.12.8
+robotdlss 0.2.0, python 3.12.8
 torch 2.13.0+cu129, cuda available True
 gpu NVIDIA H100 80GB HBM3, 79 GiB
 model files are cached under /home/me/.cache/huggingface/hub

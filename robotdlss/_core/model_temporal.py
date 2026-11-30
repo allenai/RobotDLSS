@@ -52,7 +52,7 @@ class TemporalModel(MHEAD.HeadModel):
         raise NotImplementedError("this code path is not part of the RobotDLSS inference release")
 
     def _call_generator(
-        self, batch, enc, key, feat, grid, idx, contexts, eval_noise_rows=False, cached=None, store=None
+        self, batch, enc, key, feat, grid, idx, contexts, eval_noise_rows=False, cached=None, store=None, memory=None
     ):
         g = batch["views"][key]
         sel = torch.tensor(idx, device=g["src_rgb"].device)
@@ -73,6 +73,8 @@ class TemporalModel(MHEAD.HeadModel):
             prompt, bind = enc["text"][key]
             extra["prompt"] = prompt.index_select(0, sel)
             extra["bind"] = bind.index_select(0, sel) if bind is not None else None
+        if memory is not None and any((bool(m) for m in memory)):
+            extra["memory"] = list(memory)
         n_tok = want[0] * want[1]
         noise = eval_noise(len(idx), n_tok, src.device) if eval_noise_rows else None
         ctx = None
@@ -104,5 +106,13 @@ class TemporalModel(MHEAD.HeadModel):
 
 
 @torch.no_grad()
-def stream(model: TemporalModel, batch: dict, times: list, device, anchor_every_s: float | None = None) -> torch.Tensor:
+def stream(
+    model: TemporalModel,
+    batch: dict,
+    times: list,
+    device,
+    anchor_every_s: float | None = None,
+    flux_memory: bool = True,
+    banks_out: list | None = None,
+) -> torch.Tensor:
     raise NotImplementedError("this code path is not part of the RobotDLSS inference release")

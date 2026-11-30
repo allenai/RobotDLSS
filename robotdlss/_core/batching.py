@@ -6,6 +6,7 @@ import json
 import math
 import os
 import re
+import time
 from concurrent.futures import ThreadPoolExecutor
 from typing import TYPE_CHECKING, TypedDict
 import numpy as np
@@ -625,6 +626,16 @@ class ReaderConfig:
     window_memory_span_s: float = 20.0
     stream_rows: int = 0
     stream_step_s: float = 0.5
+    stream_rows_grown: int = 0
+    stream_legs: int = 1
+    stream_max_steps: int = 0
+    stream_step_mix: tuple = ()
+    stream_step_weights: tuple = ()
+    stream_step_tol: float = 1.3
+    stream_keyframes: int = 0
+    stream_keyframe_s: float = 2.0
+    stream_bg_fixed: bool = False
+    stream_drop_same_view_ref: float = 0.0
     sync_tol_s: float = 0.3
     sync_exact_s: float = 0.034
     p_multiview: float = 0.5

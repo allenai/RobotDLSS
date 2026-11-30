@@ -90,12 +90,12 @@ Reference numbers on one H100 with `fast`, measured through `render()` on 128-fr
 
 | case | speed | peak GPU memory |
 |---|---|---|
-| one camera at 448 x 256, streamed video | 13 FPS (77 ms per frame) | 16.5 GiB |
-| one camera at 448 x 256, independent frames | 15 FPS (66 ms per frame) | 16.5 GiB |
-| three cameras rendered jointly at short side 256 | 52 ms per camera-frame (6.4 FPS of 3-camera frames) | 27.7 GiB |
+| one camera at 448 x 256, streamed video | 11.8 FPS (85 ms per frame) | 16.2 GiB |
+| one camera at 448 x 256, independent frames | 14.9 FPS (67 ms per frame) | 16.2 GiB |
+| three cameras rendered jointly at short side 256 | 56 ms per camera-frame (6.0 FPS of 3-camera frames) | 25.0 GiB |
 
-`balanced` gives 9.3 FPS, 11 FPS and 75 ms per camera-frame for the same three cases. The model computation alone runs
-at 14.5 FPS (streamed video) and 16.9 FPS (independent frames); those are the numbers in the paper.
+`balanced` gives 8.4 FPS, 10.8 FPS and 82 ms per camera-frame for the same three cases. Streamed video includes the
+long-term memory ([Long clips](#long-clips)); `memory=False` is about 5 to 10 % faster.
 Higher resolution needs more memory (about 21 GiB for two cameras at short side 512).
 
 These numbers do not include the input preparation on the CPU (image resize, surface normals from depth): about
@@ -105,14 +105,39 @@ normals, write them into the clip; the package then skips that step.
 ## Long clips
 
 Frames are rendered as a stream. The first output frame is the anchor of the whole clip; every later frame reads
-the anchor and the previous output. This keeps textures stable from frame to frame. Over several hundred frames
-the appearance can still drift slowly, most visibly on in-filled backgrounds that have no aligned frame.
+the anchor and the previous output, which keeps textures stable from frame to frame. On top of that, every camera
+has a **long-term memory** (on by default, `memory=True`):
 
-- Give every static camera an aligned frame. It ties the background to a fixed picture.
-- Split long episodes into clips of a few hundred frames. Each clip starts from the references again.
-- `reanchor_every_s=N` (command line: `--reanchor-every-s N`) renders a new anchor every `N` seconds. Use it for long clips whose content changes
-  a lot, for example a camera that moves to another part of the room. The appearance may change slightly at a
+- While the clip streams, each camera stores some of its own output frames in a bank: one about every second, and
+  one whenever the camera has turned by about 10 degrees or moved by about 25 cm since the last stored frame. The bank
+  holds up to 32 frames; when it is full, older frames are thinned out, so it always spans the whole clip so far.
+- Every frame reads the bank of its camera through a small learned reader (128 tokens) and a separate, learned gate
+  in each attention layer. A region that leaves the view and comes back, or a static background over minutes, keeps
+  the look it had earlier instead of drifting.
+- The bank is read once per frame, at a fixed size. With `fast`, the memory made a 128-frame clip about 8 % slower
+  and a 700-frame clip with a full bank about 20 % slower. With `speed="fast"` it does not change the compiled
+  program between clips.
+
+How to use it:
+
+- **Render a long episode in one call.** The bank lives for one `render` call and starts empty in the next one.
+  Splitting an episode into clips throws the memory away at every cut, and each clip starts again from the
+  references, so the look can jump at the cut. With `fast` and `balanced`, inputs go to the GPU in chunks of 64
+  frames and outputs go back to the host frame by frame, so GPU memory stays about the same for long clips; host
+  memory holds the whole clip. Input preparation on the CPU grows with the clip (about 10 minutes for 2048 frames
+  at 896 x 512); pass the simulator's normals, or inputs closer to the rendered size, to shorten it.
+- Give every static camera an aligned frame. It ties the background to a fixed picture from the first frame on; the
+  memory then keeps what the model added (for example in-filled regions) the same over time.
+- `reanchor_every_s=N` (command line: `--reanchor-every-s N`) renders a new anchor every `N` seconds. Use it for long
+  clips whose content changes a lot, for example a camera that moves to another part of the room. The bank is kept
+  across re-anchors, so regions seen before keep their look; the appearance may still change slightly at a
   re-anchor frame.
+- `memory=False` (command line: `--no-memory`) turns the memory off; each frame then reads only the anchor and the
+  previous frame. Use it to compare, or for clips of a few seconds, where it makes little difference.
+- `info["memory"]` (with `return_info=True`, and in `render_info.json`) lists per camera the times of the frames that
+  were in the bank at the end of the clip.
+- The memory keeps static content stable; it does not freeze moving content. Shadows and reflections that the moving
+  robot casts still change from frame to frame, though less than in a real recording.
 - `temporal=False` (command line: `--per-frame`) renders every frame on its own. It is slightly faster and it
   flickers on video. Use it for unordered image sets.
 
@@ -129,7 +154,8 @@ the appearance can still drift slowly, most visibly on in-filled backgrounds tha
 
 - Put all cameras of one episode into one `render` call (one clip folder). They attend to each other, which keeps
   an object's appearance the same in every view.
-- 1 to 3 cameras per call. For more cameras, render groups of up to 3 and keep the main static camera in each group.
+- 1 to 5 cameras per call; 5 cameras at short side 256 were tested on an 80 GB GPU. On smaller GPUs, render groups of
+  cameras and keep the main static camera in each group.
 - All cameras need the same number of frames and the same time stamps.
 - Rendering a subset of the cameras with the same reference folder is fine: an aligned photo of a camera that is
   not in the call is used as a scene overview.
@@ -164,8 +190,8 @@ When the simulator models only the robot and the objects, mark everything else a
 - **Unusual viewpoints and scenes** far from tabletop, household and lab manipulation may give lower quality.
 - **Closed-loop use** (one frame at a time, as a policy acts): the public API renders whole clips. See
   [Not available yet](#not-available-yet).
-- Outputs are not bit-identical across GPU models. The `fast` path matches the plain PyTorch path to about 51 to
-  58 dB PSNR.
+- Outputs are not bit-identical across GPU models. The `fast` path matches the plain PyTorch path to about 54 dB
+  PSNR or more on short clips; on long streamed clips the small differences add up (about 45 dB after 700 frames).
 
 ## Not available yet
 

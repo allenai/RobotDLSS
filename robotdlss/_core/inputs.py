@@ -109,11 +109,11 @@ def make_batch(
 
 
 def ref_groups(records: list, refs_json: list) -> list:
-    """Overview photos -> group 0; every object's photos -> one group per object id; anything else its own group."""
-    by_file = {r["file"]: r for r in refs_json}
+    """Overview photos -> group 0; every object's photos -> one group per object id; anything else its own group.
+    ``refs_json[i]`` is the refs.json entry of ``records[i]`` (one record per entry, in order: the same file may be
+    listed twice, e.g. as a camera's aligned frame and as an overview)."""
     groups, key_group = [], {}
-    for rec in records:
-        r = by_file.get(rec["name"], {})
+    for rec, r in zip(records, refs_json):
         if r.get("kind") == "overview" and not r.get("K"):
             groups.append(0)
         else:
@@ -224,11 +224,12 @@ def build_batch(
     else:
         items, _, records = IO.refs_from_json(Path(refs_folder), packed, wins, natives, names, statics, canon)
     keep = list(range(min(max_refs, len(items))))
-    groups = ref_groups([records[i] for i in keep], refs_json)
-    by_file = {r["file"]: r for r in refs_json}
+    if len(records) != len(refs_json) or any(rec["name"] != r["file"] for rec, r in zip(records, refs_json)):
+        raise RuntimeError("references: the records do not follow refs.json entry by entry")
+    groups = ref_groups([records[i] for i in keep], [refs_json[i] for i in keep])
     tagged = []
     for i in keep:
-        r = by_file.get(records[i]["name"], {})
+        r = refs_json[i]  # (by position: a file listed twice keeps each entry's own camera_of)
         owner = names.index(r["camera_of"]) if aligned and r.get("camera_of") in names else -1
         if owner >= 0 and not statics[owner]:
             owner = -1

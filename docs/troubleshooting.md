@@ -50,7 +50,7 @@ Never paste a token into a chat or commit it to a file. `hf auth login` stores i
 
 | error pattern | cause and fix |
 |---|---|
-| `RuntimeError: weights do not match the model: N missing / M unexpected keys, e.g. ...` | code and weights are from different releases. Update the repository and do not pin an old `revision` |
+| `RuntimeError: weights do not match the model: N missing / M unexpected keys, e.g. ...` | code and weights are from different releases, for example a package older than 0.2.0 with the current weights (the unexpected keys start with `generator.mem_`, the long-term memory). Update the repository (`git pull`, then `pip install -e .`) and do not pin an old `revision` |
 | `RuntimeError: conditioning tokens (...) do not fit the head (...)` | same cause |
 | `ValueError: speed 'x': one of ('fast', 'balanced', 'exact', 'reference')` | typo in `speed` |
 
@@ -63,7 +63,7 @@ Never paste a token into a chat or commit it to a file. `hf auth login` stores i
 | `fast` becomes slow after a few clips with different layouts (torch may print recompilation warnings) | the per-process limit of compiled variants is reached. One layout per process |
 | `RuntimeError: CUDA error: device kernel image is invalid` on a Blackwell GPU | NVIDIA driver older than 580 with a CUDA 13 assembler. The package pins Triton's bundled CUDA 12 `ptxas` automatically (log line `[robotdlss] Triton ptxas pinned to ...`). If the line is missing, set `TRITON_PTXAS_BLACKWELL_PATH` to `<site-packages>/triton/backends/nvidia/bin/ptxas`, and set `TORCH_DISABLE_NATIVE_JIT=1` |
 | compilation fails or hangs in `torch.compile` / Triton | run with `speed="balanced"` to confirm the rest works; then check the torch and triton versions |
-| results differ slightly between GPUs or between `fast` and `reference` | expected: about 51 to 58 dB PSNR between paths; not bit-identical across GPU models |
+| results differ slightly between GPUs or between `fast` and `reference` | expected: about 54 dB PSNR or more between paths on short clips, about 45 dB after several hundred streamed frames; not bit-identical across GPU models |
 
 ## Memory
 
@@ -71,7 +71,7 @@ Never paste a token into a chat or commit it to a file. `hf auth login` stores i
 |---|---|
 | `torch.OutOfMemoryError: CUDA out of memory` | one camera at 448 x 256 needs about 17 GiB. Lower `short_side`, render fewer cameras per call, free the GPU (`nvidia-smi`), or use a larger GPU |
 | out of memory only at `short_side=512` or with 3 cameras | expected on 24 GB cards; use 256 or 384, or split the cameras |
-| the process is killed while loading a clip (host memory) | the whole clip is held in RAM. Split the episode into shorter clips or use `--max-frames` |
+| the process is killed while loading a clip (host memory) | the whole clip is held in RAM. Use a machine with more RAM, or split the episode into shorter clips (each clip then starts with an empty long-term memory) or use `--max-frames` |
 
 ## Clip folder and references
 

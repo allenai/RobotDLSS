@@ -66,8 +66,9 @@ class ContextFluxGenerator(FG.FluxGenerator):
         cached=None,
         store=None,
         return_tokens: bool = False,
+        memory=None,
     ):
-        if not context and (not cached) and (not return_tokens):
+        if not context and (not cached) and (not memory) and (not return_tokens):
             return super().forward(
                 src_rgb, feat, grid, steps, noise, infill, aligned, aligned_valid, inst, prompt, bind
             )
@@ -88,6 +89,7 @@ class ContextFluxGenerator(FG.FluxGenerator):
             context or [],
             cached or [],
             store,
+            memory,
         )
         return (image, stats, tokens) if return_tokens else (image, stats)
 
@@ -116,6 +118,7 @@ class ContextFluxGenerator(FG.FluxGenerator):
         context,
         cached,
         store,
+        memory=None,
     ):
         cfg = self.cfg
         n, _, height, width = src_rgb.shape
@@ -181,6 +184,14 @@ class ContextFluxGenerator(FG.FluxGenerator):
             kv += groups
             if store is not None:
                 store.extend(groups)
+        mem = None
+        if memory:
+            reader = getattr(self, "mem_reader", None)
+            if reader is None:
+                raise RuntimeError(
+                    "memory given to a generator without the long-term FLUX memory (flux_memory.install)"
+                )
+            mem = reader.flux_kv(self, memory, src_tokens, extra[-1], (h, w), text, device, src_tokens.dtype)
         if self.bind is not None:
             codes = bind if bind is not None else text.new_zeros(n, text.shape[1], self.cfg.bind_dim)
             self._bind_extra = self.bind(codes.to(self.bind.weight.dtype))
@@ -207,8 +218,10 @@ class ContextFluxGenerator(FG.FluxGenerator):
                     + sc["mask"](mask_share.float())
                 )
                 attention_kwargs[FG.COND2_KEY] = torch.cat([cond2, cond2], 1) if cfg.source_tokens else cond2
-        if kv:
+        if kv or mem is not None:
             attention_kwargs["ctx"] = dict(mode="gate", kv=kv, alpha=self.ctx_alpha, n_txt=text.shape[1])
+            if mem is not None:
+                attention_kwargs["ctx"]["mem"] = mem
             if getattr(self, "cgate_w", None) is not None:
                 attention_kwargs["ctx"].update(
                     cgate=(self.cgate_w, self.cgate_v, self.cgate_b), labels=self.__dict__.get("_cgate_labels")

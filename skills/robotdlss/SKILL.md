@@ -1,11 +1,11 @@
 ---
 name: robotdlss
-description: Render simulated robot videos into photorealistic, pixel-aligned frames with RobotDLSS using reference photos. Use when the user wants to render, re-render or translate simulator data (MuJoCo, Isaac Sim / Isaac Lab, ManiSkill / SAPIEN, robosuite, MolmoSpaces) to a realistic look, close the visual sim-to-real gap for policy training or evaluation, prepare RobotDLSS inputs (clip folder, depth, instance ids, camera poses, refs.json, reference photos), or debug a RobotDLSS render that looks wrong. Also use when the user mentions RobotDLSS, the `robotdlss` package or command, or the RobotDLSS-MolmoSpaces dataset.
+description: Render simulated robot videos into photorealistic, pixel-aligned frames with RobotDLSS using reference photos. Use when the user wants to render, re-render or translate simulator data (MuJoCo, Isaac Sim / Isaac Lab, ManiSkill / SAPIEN, robosuite, MolmoSpaces) to a realistic look, close the visual sim-to-real gap for policy training or evaluation, prepare RobotDLSS inputs (clip folder, depth, instance ids, camera poses, refs.json, reference photos), render long episodes with the long-term memory, re-render a whole MuJoCo dataset (MolmoSpaces layout: h5 + states.npz + model.mjb per episode) into photorealistic videos and a new split, or debug a RobotDLSS render that looks wrong. Also use when the user mentions RobotDLSS, the `robotdlss` package or command, or the RobotDLSS-MolmoSpaces dataset.
 ---
 
 # RobotDLSS
 
-RobotDLSS takes one simulated episode (1 to 3 cameras: RGB, optional depth, instance ids, camera poses) and 1 to 8
+RobotDLSS takes one simulated episode (1 to 5 cameras: RGB, optional depth, instance ids, camera poses) and 1 to 8
 reference photos of the target scene, robot and objects. It returns photorealistic frames that keep the simulated
 layout. Package `robotdlss`; command `robotdlss` (same as `python -m robotdlss`).
 
@@ -118,13 +118,62 @@ for clip_dir in clip_dirs:
 With `fast`, keep resolution, number of cameras and number and order of references the same for every clip of a
 process; clips are padded to multiples of 64 frames automatically. Detail: `docs/tips.md`.
 
+Long episodes: once a short clip looks right, render the **whole episode in one call**. Each camera keeps a
+long-term memory of its own earlier output frames (on by default; `--no-memory` / `memory=False` turns it off), and
+the memory lives for one call. Splitting an episode into several calls loses it at every cut. Use
+`--reanchor-every-s N` only when a camera moves to a different part of the scene. Detail: `docs/tips.md#long-clips`.
+
 ### 6. Verify
 
 - Compare input and output frames side by side: same layout, appearance from the references.
 - Read `render_info.json`: `refs_used`, `aligned` (your `camera_of` photos; none in `refs_without_their_camera`), `infill_share`
   (0 unless the simulator leaves background unmodelled).
-- Watch a static region of the video for flicker and compare the first and last frame for drift.
+- Watch a static region of the video for flicker and compare the first and last frame for drift. In a long episode,
+  find a place the camera sees twice and compare the two moments. `render_info.json` `memory` lists the frames each
+  camera kept in its memory.
 - Tell the user what you assumed and which reference would improve the result.
+
+## Re-render a whole MuJoCo dataset
+
+Use this when the user has a dataset in the MolmoSpaces layout (a split folder with `split-manifest.json`, `train/`,
+`val/`; per episode `trajectories_*.h5`, the recorded mp4s, `extras/seed_*/{states.npz, model.mjb(.gz),
+result.json}`) and wants all of it re-rendered. The workflow is `python -m rerender` in the folder `rerender/` of
+the repository. Detail: `docs/rerender.md`.
+
+1. **Install** the extras and the MuJoCo version that wrote the models (from any episode's `result.json`,
+   `mujoco_version`): `pip install -e ".[video,rerender]"` and `pip install "mujoco==<version>"`. Set
+   `MUJOCO_GL=egl`.
+2. **Check one episode** (no GPU needed): `python -m rerender check --split $SPLIT --out $OUT/_check`. Fix every
+   entry of `problems`. `alignment` must show about 30 dB or more and an edge recall of 0.97 or more for every
+   camera; open `check.jpg` and confirm the robot (white-grey) and the objects (coloured) in the id picture. If the
+   bodies are named differently from the `molmospaces` preset, copy `rerender/presets/molmospaces.json`, adapt
+   `cameras` and the `ids` rules, and pass `--preset`.
+3. **Ask the user once for robot photos**: two to four photos of their real arm and gripper with masks, as a
+   reference folder (`refs.json` entries with `"kind": "crop"`, `"mask"`, `"iid": 1`). Without them the robot
+   reference is cut from an edited frame; say that real photos give a more faithful robot.
+4. **Preview references**: `python -m rerender run --split $SPLIT --out $OUT --copies 0,1 --gpus 0
+   --max-episodes 4 --refs-only [--robot-refs DIR]`. Look at `$OUT/_side/copy*/<key>/` (three scene frames, three
+   object close-ups, one robot picture per copy).
+5. **Smoke test** on one GPU: the same command without `--refs-only`, with `--refs-from $OUT/_side`. Then
+   `python -m rerender compare --out $OUT --page $OUT/_compare --copies 0,1` and look at the videos: same layout as
+   the recording, the copy's look, no flicker, objects keep their identity.
+6. **Tell the user the cost before the full run**: padded frames (each episode rounded up to a multiple of 64) x
+   cameras x copies x about 75 ms on an H100 (rendering about 50 ms plus input preparation; 5 cameras rendered
+   together), plus 2 to 4 s per episode and copy for references. For scale: 2.0 M frames x 5 cameras x 2 copies took
+   about 430 H100-hours. Use 80 GB GPUs (peak about 45 GiB per worker).
+7. **Full run**: `python -m rerender run ... --gpus all`; on several machines one `run` per machine with
+   `--worker-offset` and `--n-workers` (or one `worker` per GPU). Progress: `python -m rerender status --out $OUT`;
+   stop: `touch $OUT/_control/STOP`; resume: run the same command again.
+8. **New split**: `python -m rerender split --out $OUT --split $SPLIT --out-base <dir> --copies 0,1`. Report the
+   `missing` counts and the frame check to the user.
+
+Rules for this workflow:
+
+- Never write into the source dataset; `--out` must be a new folder.
+- Do not trust camera field names: `check` reports the convention it found for every camera (`pose_field`).
+- Keep `--copies`, the preset and the robot-photo folder the same for every machine of one run.
+- Failed episodes are in `$OUT/_failed/<key>.json` with the traceback; rerun them with `--episodes k1,k2` after
+  fixing the cause (delete their `_failed` files first).
 
 ## Common mistakes
 
@@ -141,10 +190,11 @@ process; clips are padded to multiples of 64 frames automatically. Detail: `docs
 | every clip takes minutes | layout changes between clips with `fast` |
 | output smaller than input | expected: `short_side` 256 by default; use 384 or 512 |
 | flicker | `--per-frame` / `temporal=False`, or conflicting references |
+| look jumps at points of a long episode | the episode was split into several render calls; render it in one call (the memory lives for one call) |
 
 ## Limits
 
 The model follows the simulated geometry and copies the references. It does not add objects, fix wrong references
 or render frame by frame in a control loop (clips only). Text, transparent and deformable objects are weak points.
-Speed on one H100 at 448 x 256 with `fast`: about 13 FPS through `render()` (14.5 FPS of model computation), plus
-CPU time for input preparation.
+Speed on one H100 at 448 x 256 with `fast`: about 12 FPS through `render()` for streamed video, plus CPU time for
+input preparation.

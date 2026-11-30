@@ -213,6 +213,8 @@ def main(argv=None) -> int:
     r.add_argument("--short-side", type=int, default=256, help="render resolution (256 fastest; 384 / 512 sharper)")
     r.add_argument("--speed", default="fast", choices=["fast", "balanced", "exact", "reference"])
     r.add_argument("--per-frame", action="store_true", help="render every frame on its own (no temporal context)")
+    r.add_argument("--no-memory", action="store_true", help="do not use the long-term memory (each frame reads only the "
+                   "first and the previous frame)")
     r.add_argument("--max-frames", type=int, default=0)
     r.add_argument("--png", action="store_true", help="write PNG frames instead of mp4")
     r.add_argument("--model", default=None, help="local folder or Hub id of the RobotDLSS weights")
@@ -245,7 +247,8 @@ def main(argv=None) -> int:
     model = RobotDLSS.from_pretrained(a.model or hub.MODEL_REPO, a.flux or hub.FLUX_REPO, device=a.device, speed=a.speed,
                                       revision=a.revision)
     res, info = model.render_clip(a.clip, a.out, max_frames=a.max_frames, video=not a.png, short_side=a.short_side,
-                                  temporal=not a.per_frame, max_refs=a.max_refs, infill=not a.no_infill,
+                                  temporal=not a.per_frame, memory=not a.no_memory, max_refs=a.max_refs,
+                                  infill=not a.no_infill,
                                   aligned=not a.no_aligned, reanchor_every_s=a.reanchor_every_s, pad_to=a.pad_to)
     shapes = {k: list(v.shape) for k, v in res.items()}
     print(f"[robotdlss] wrote {a.out}: {shapes}, {info['ms_per_camera_frame']} ms per camera-frame "

@@ -237,7 +237,7 @@ OPS = {
         lambda rng: dict(mode="lum", alpha=_u(rng, 0.5, 1.0)),
         _equalize,
         _equalize_bind,
-        "histogram equalisation of the luminance only (hue kept; v8: colour ops only where instance ids tell the objects apart), mixed 50-100 %",
+        "histogram equalisation of the luminance only (hue kept; colour ops only where instance ids tell the objects apart), mixed 50-100 %",
     ),
     "clahe": Op(
         "colour",

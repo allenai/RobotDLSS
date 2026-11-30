@@ -3,6 +3,7 @@ import contextlib
 import dataclasses
 import math
 import os
+import time
 from typing import TYPE_CHECKING, Callable
 import torch
 import torch.nn as nn
@@ -90,7 +91,24 @@ def varlen_attention(
 ) -> Float[Tensor, "Sq Hd Dv"]:
     if q.is_cuda and q.dtype in (torch.float16, torch.bfloat16):
         return varlen_attn(q, k, v, query_offsets, key_offsets, max_query_len, max_key_len, scale=scale)
-    raise NotImplementedError("this code path is not part of the RobotDLSS inference release")
+    query_starts, key_starts = (query_offsets.tolist(), key_offsets.tolist())
+    outputs = []
+    for i in range(len(query_starts) - 1):
+        query_start, query_end, key_start, key_end = (
+            query_starts[i],
+            query_starts[i + 1],
+            key_starts[i],
+            key_starts[i + 1],
+        )
+        if query_end > query_start:
+            out = F.scaled_dot_product_attention(
+                q[query_start:query_end].transpose(0, 1),
+                k[key_start:key_end].transpose(0, 1),
+                v[key_start:key_end].transpose(0, 1),
+                scale=scale,
+            )
+            outputs.append(out.transpose(0, 1))
+    return torch.cat(outputs) if outputs else q.new_zeros(0, q.shape[1], v.shape[2])
 
 
 @dataclasses.dataclass
@@ -248,19 +266,25 @@ class PositionEmbedding(nn.Module):
 
 class Backbone(nn.Module):
     LORA_TARGETS = ["q_proj", "k_proj", "v_proj", "o_proj", "up_proj", "down_proj"]
+    DINOV2 = {"dinov2r_vitl14": "dinov2-with-registers-large"}
+    LORA_TARGETS_DINOV2 = ["query", "key", "value", "dense", "fc1", "fc2"]
 
     def __init__(self, name: str, lora: int = 0, checkpoint: bool = False):
         super().__init__()
         self.name, self.needs_grad, self.checkpoint = (name, bool(lora), checkpoint)
+        self.kind = "conv" if name == "conv" else "dinov2" if name in self.DINOV2 else "dinov3"
         self.register_buffer("mean", torch.tensor([0.485, 0.456, 0.406]).view(1, 3, 1, 1), persistent=False)
         self.register_buffer("std", torch.tensor([0.229, 0.224, 0.225]).view(1, 3, 1, 1), persistent=False)
         if name == "conv":
             self.dim, self.vit, self.needs_grad = (384, None, True)
             self.conv = nn.Conv2d(3, 384, 16, 16)
             return
-        from transformers import DINOv3ViTModel
+        if self.kind == "dinov2":
+            raise NotImplementedError("this code path is not part of the RobotDLSS inference release")
+        else:
+            from transformers import DINOv3ViTModel
 
-        self.vit = _empty_vit(DINOv3ViTModel, name)
+            self.vit = _empty_vit(DINOv3ViTModel, name)
         self.dim = self.vit.config.hidden_size
         self.n_prefix_tokens = 1 + self.vit.config.num_register_tokens
         self.vit.requires_grad_(False)
@@ -273,6 +297,9 @@ class Backbone(nn.Module):
             self.vit.eval()
         return self
 
+    def blocks(self) -> nn.ModuleList:
+        raise NotImplementedError("this code path is not part of the RobotDLSS inference release")
+
     def forward(
         self, rgb: Float[Tensor, "N 3 H W"], layers=None
     ) -> Float[Tensor, "N L C"] | list[Float[Tensor, "N L C"]]:
@@ -282,6 +309,8 @@ class Backbone(nn.Module):
                 y = self.conv(x).flatten(2).transpose(1, 2)
                 return [y] * len(layers) if layers else y
             vit = self.vit
+            if self.kind == "dinov2":
+                return self._forward_dinov2(x, layers)
             hidden = vit.embeddings(x.to(vit.embeddings.patch_embeddings.weight.dtype))
             positions = vit.rope_embeddings(x)
             recompute = self.checkpoint and torch.is_grad_enabled()
@@ -296,6 +325,9 @@ class Backbone(nn.Module):
                 if layers and i in layers:
                     outputs.append(hidden[:, self.n_prefix_tokens :])
             return outputs if layers else vit.norm(hidden)[:, self.n_prefix_tokens :]
+
+    def _forward_dinov2(self, x: Float[Tensor, "N 3 H W"], layers=None):
+        raise NotImplementedError("this code path is not part of the RobotDLSS inference release")
 
 
 class PatchEncoder(nn.Module):
@@ -610,6 +642,7 @@ class TrunkBase(nn.Module):
         "same_view_fusion.",
         ".reference_detail_attention.ignore_key_scale",
         "generator.bind.",
+        "generator.mem_",
     )
 
     def __init__(self, cfg: ModelConfig | None = None):

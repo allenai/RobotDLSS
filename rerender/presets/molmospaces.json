@@ -1,0 +1,28 @@
+{
+  "name": "molmospaces",
+  "description": "MolmoSpaces task scenes (MuJoCo): a Franka arm with a two-finger gripper, one object to move, a receptacle, distractors on a work table, five RGB cameras (four fixed, one on the wrist).",
+  "cameras": [
+    "droid_shoulder_light_randomization",
+    "wrist_camera_zed_mini",
+    "randomized_zed2_analogue_1",
+    "randomized_zed2_analogue_2",
+    "randomized_gopro_analogue_1"
+  ],
+  "scene_views": [
+    "droid_shoulder_light_randomization",
+    "randomized_gopro_analogue_1",
+    "randomized_zed2_analogue_1",
+    "randomized_zed2_analogue_2"
+  ],
+  "ids": [
+    {"match": "^robot_0/", "id": 1, "role": "robot"},
+    {"match": "^target_object/", "id": 10, "role": "pickup"},
+    {"match": "^support_object/", "id": 11, "role": "receptacle"},
+    {"match": "^support_object_(\\d+)/", "id": 11, "add_group": 1, "role": "object"},
+    {"match": "^workspace_table/", "id": 40, "role": "support"}
+  ],
+  "default_id": 0,
+  "near_m": 0.005,
+  "far_m": 80.0,
+  "robot_description": "The robot is a real white Franka Panda arm with a black Robotiq two-finger gripper."
+}

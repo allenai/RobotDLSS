@@ -8,12 +8,13 @@ from pathlib import Path
 
 import torch
 
-from . import fast as FA
+from . import fast_render as FA
+from . import memory as FM
 from . import trunk as TRUNK
 from . import model_head as MHEAD
 from . import model as MODEL
 from . import layers as M
-from . import stream as S
+from . import stream_memory as S
 
 SPEEDS = {
     "reference": None,
@@ -51,7 +52,12 @@ def build_model(config: dict, flux_dir: str) -> torch.nn.Module:
     model_cfg, trunk, head, stream = (_section(config, k) for k in ("model", "trunk", "head", "stream"))
     head.generator = dict(head.generator, path=str(flux_dir), empty_prompt=None)
     head.trunk_init = ""
-    return MODEL.RobotDLSSModel(model_cfg, trunk, head, stream, load_trunk=False)
+    model = MODEL.RobotDLSSModel(model_cfg, trunk, head, stream, load_trunk=False)
+    memory = config.get("memory")
+    if memory and memory.get("enabled"):
+        # the long-term memory: a reader over each camera's bank of past outputs and its gates in the rendering head
+        FM.install(model, FM.config(_decode(memory)))
+    return model
 
 
 def load_weights(model: torch.nn.Module, path: str) -> dict:
@@ -108,15 +114,34 @@ def make_fast(model, speed: str = "fast", log=print):
         raise ValueError(f"speed {speed!r}: one of {list(SPEEDS)}")
     if SPEEDS[speed] is None:
         return None
-    return FA.FastPath(model, FA.FastOptions(**SPEEDS[speed]), log=log)
+    return FA.FastRenderer(model, FA.FastOptions(**SPEEDS[speed]), log=log, banks="fast")
+
+
+def has_memory(model) -> bool:
+    """Whether the network has the long-term memory (a configuration with the "memory" section)."""
+    return getattr(model.generator, "mem_reader", None) is not None
 
 
 @torch.no_grad()
 def render(
-    model, fast, batch: dict, times: list, temporal: bool = True, device=None, anchor_every_s=None, on_frame=None
+    model,
+    fast,
+    batch: dict,
+    times: list,
+    temporal: bool = True,
+    device=None,
+    anchor_every_s=None,
+    on_frame=None,
+    memory: bool = True,
+    banks_out: dict | None = None,
+    host_uint8: bool = False,
 ) -> dict:
-    """{view index: (T, 3, H, W) float in [0, 1] on the GPU}."""
+    """{view index: (T, 3, H, W) float in [0, 1] on the GPU}, or with ``host_uint8`` uint8 on the CPU (each frame
+    rounded on the GPU and copied out while the next one renders: long clips do not fill the GPU with outputs).
+    ``memory``: with ``temporal``, every camera keeps a bank of its own past outputs that each frame reads (the
+    long-term memory; no effect for a model without one); ``banks_out`` receives the banks."""
     device = device or next(model.parameters()).device
+    keep = not host_uint8
     if fast is not None:
         return fast.render(
             batch,
@@ -125,7 +150,10 @@ def render(
             device=device,
             anchor_every_s=anchor_every_s,
             on_frame=on_frame,
-            keep_on_gpu=True,
+            keep_on_gpu=keep,
+            flux_memory=memory,
+            banks_out=banks_out,
+            host_uint8=host_uint8,
         )
     return S.stream(
         model,
@@ -135,5 +163,37 @@ def render(
         context=temporal,
         anchor_every_s=anchor_every_s,
         on_frame=on_frame,
-        keep_on_gpu=True,
+        keep_on_gpu=keep,
+        flux_memory=memory,
+        banks="reference",
+        banks_out=banks_out,
+        host_uint8=host_uint8,
     )
+
+
+def release(fast) -> None:
+    """Free what the fast path keeps from the last clip (also done at the end of every render) and return the GPU
+    memory PyTorch holds in its cache to the driver."""
+    if fast is not None:
+        fast.release()
+    import gc
+
+    gc.collect()
+    if torch.cuda.is_available():
+        torch.cuda.empty_cache()
+
+
+def memory_summary(batch: dict, banks: dict, t_max: float | None = None) -> dict:
+    """{view index: dict(entries=frames in the bank at the end, times=their times in s)} of a render's banks (entries
+    after ``t_max``, e.g. padding frames, left out)."""
+    from . import batching as R
+
+    lay = R.ViewLayout.of(batch)
+    out = {}
+    for key, b in banks.items():
+        rows = b.entries if hasattr(b, "entries") and not isinstance(b, list) else [x.entries for x in b]
+        ids = lay.view_ids[key].tolist()
+        for j, entries in enumerate(rows):
+            times = [round(float(e["t"]), 3) for e in entries if t_max is None or e["t"] <= t_max + 1e-9]
+            out[int(ids[j])] = dict(entries=len(times), times=times)
+    return out

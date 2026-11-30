@@ -28,6 +28,22 @@ def group_attention(query, key, value, n_txt: int, ctx: dict, layer: int):
 
 
 def gate_context(hidden, query, ctx: dict, layer: int, n_txt: int):
+    out = _gate_groups(hidden, query, ctx, layer, n_txt)
+    mem = ctx.get("mem")
+    return out if mem is None else gate_memory(out, query, mem, layer)
+
+
+def gate_memory(hidden, query, mem: dict, layer: int):
+    k, v = mem["kv"][layer]
+    m = sdpa(query, k.to(query.dtype), v.to(query.dtype))
+    g = torch.tanh(mem["beta"][layer]).to(m.dtype).view(1, 1, -1, 1)
+    row = mem.get("row")
+    if row is not None:
+        g = g * row.to(m.dtype).view(-1, 1, 1, 1)
+    return hidden + m * g
+
+
+def _gate_groups(hidden, query, ctx: dict, layer: int, n_txt: int):
     groups = [g["kv"][layer] for g in ctx["kv"] if layer in g.get("kv", {})]
     if not groups:
         return hidden

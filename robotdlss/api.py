@@ -103,7 +103,7 @@ class RobotDLSS:
     def render(self, views: list, references: str, fps: float | None = None, times=None, short_side: int = 256,
                temporal: bool = True, convention: str = "opencv", max_refs: int = 8, aligned: bool = True,
                infill: bool = True, reanchor_every_s: float | None = None, pad_to: int | None = None,
-               on_frame=None, return_info: bool = False):
+               on_frame=None, return_info: bool = False, memory: bool = True):
         """Render one clip.  -> {view name: (T, h, w, 3) uint8}; h = ``short_side`` for landscape pictures and the
         aspect ratio follows the input (both sides multiples of 16).
 
@@ -113,6 +113,11 @@ class RobotDLSS:
                       pictures at a higher cost per frame.
         temporal      True: frames are rendered as a stream (each frame reads the first output frame and the previous
                       one), which keeps textures stable over time.  False: every frame on its own.
+        memory        with ``temporal``: the long-term memory.  Every camera keeps a bank of its own earlier output
+                      frames (one stored about every second, or when the camera has turned or moved noticeably; up to
+                      32, thinned out over time) and every frame reads it, so a region that comes back into view looks
+                      as it did before.  The bank lives for one ``render`` call: render a long clip in ONE call.
+                      False: only the first and the previous frame are read.
         convention    axis convention of ``cam_to_world`` and ``normal``: "opencv" (+x right, +y down, +z forward) or
                       "opengl" (+x right, +y up, looking along -z; MuJoCo's cam_xmat).
         aligned       use a same-camera reference photo (refs.json ``camera_of``) as the aligned frame of that view.
@@ -160,22 +165,36 @@ class RobotDLSS:
         batch, tt, info = inputs.build_batch(packed, str(references), short_side=short_side, max_refs=max_refs,
                                              aligned=aligned, infill=infill)
         t1 = time.time()
+        banks = {}
         out = loader.render(self._model, self._fast, batch, tt, temporal=temporal, device=self.device,
-                            anchor_every_s=reanchor_every_s, on_frame=on_frame)
+                            anchor_every_s=reanchor_every_s, on_frame=on_frame, memory=memory, banks_out=banks,
+                            host_uint8=True)
         res = {}
         for vid, name in zip(sorted(out), names):
-            x = out[vid][:T]
-            res[name] = x.permute(0, 2, 3, 1).float().clamp(0, 1).mul(255).add(0.5).floor().to(torch.uint8).cpu().numpy()
+            res[name] = np.ascontiguousarray(out[vid][:T].permute(0, 2, 3, 1).numpy())
         if self.device.type == "cuda":
             torch.cuda.synchronize()
         info.update(frames=T, padded_to=n, prepare_s=round(t1 - t0, 2), render_s=round(time.time() - t1, 2),
                     ms_per_camera_frame=round(1000 * (time.time() - t1) / (n * len(views)), 1))
+        used = bool(banks)
+        info["memory"] = dict(used=used, cameras={})
+        if used:
+            mem = loader.memory_summary(batch, banks, t_max=float(times[T - 1]))
+            info["memory"]["cameras"] = {name: mem[vid] for vid, name in zip(sorted(out), names) if vid in mem}
         return (res, info) if return_info else res
+
+    def release(self) -> None:
+        """Return the GPU memory of the last clip to the driver (the model and the compiled programs stay loaded).
+        Rendering already frees the clip's inputs and outputs at its end; call this between long clips when other
+        programs on the same GPU need the memory PyTorch keeps cached."""
+        from ._core import loader
+
+        loader.release(self._fast)
 
     def render_clip(self, clip_dir: str, out_dir: str | None = None, max_frames: int = 0, video: bool = True, **kw):
         """Render a clip folder (docs/inputs.md) -> ({camera: frames}, info); with ``out_dir`` also write
         ``<camera>.mp4`` (or PNG frames with ``video=False``) and ``render_info.json`` there.  Other keyword arguments
-        go to ``render`` (short_side, temporal, max_refs, aligned, infill, reanchor_every_s, pad_to, on_frame)."""
+        go to ``render`` (short_side, temporal, memory, max_refs, aligned, infill, reanchor_every_s, pad_to, on_frame)."""
         from . import clip as C
 
         fixed = {"times", "convention", "return_info"} & set(kw)

@@ -59,7 +59,7 @@ The rest of this section is written for the agent. Execute the steps in order. D
    python -m robotdlss info
    ```
 
-   Expected: a `robotdlss 0.1.0` line, `torch 2.13... cuda available True`, a `gpu ...` line, the folder where
+   Expected: a `robotdlss 0.2.0` line, `torch 2.13... cuda available True`, a `gpu ...` line, the folder where
    model files are cached, and a version for `diffusers`, `transformers`, `peft`, `safetensors`, `triton` and `av`.
    The transformers version must be below 5. If a line says `not installed`, see
    [troubleshooting.md](troubleshooting.md). Confirm that the cache folder has about 13 GB of free space.
@@ -198,3 +198,5 @@ The rest of this section is written for the agent. Execute the steps in order. D
 - Results look wrong: [tips.md](tips.md).
 - Errors: [troubleshooting.md](troubleshooting.md).
 - Thousands of episodes: [tips.md](tips.md#batch-rendering-with-speedfast).
+- Long episodes (tens of seconds and more): [tips.md](tips.md#long-clips).
+- A whole MuJoCo dataset in the MolmoSpaces layout: [rerender.md](rerender.md).
