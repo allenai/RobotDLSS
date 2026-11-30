@@ -32,7 +32,8 @@ def _worker_args(ap):
     ap.add_argument("--subsets", default="train,val")
     ap.add_argument("--max-episodes", type=int, default=0, help="stop each worker after this many episodes (0 = all)")
     ap.add_argument("--robot-refs", default="", help="folder of real robot photos (refs.json format, robot = id 1); "
-                    "default: a cut of the robot from an edited frame")
+                    "default: the preset's robot_photos (molmospaces: photos of a real Franka arm with a Robotiq "
+                    "gripper, rerender/robot_photos/franka_robotiq); 'none': a cut of the robot from an edited frame")
     ap.add_argument("--refs-from", default="", help="use existing reference folders <dir>/copy<k>/<key>/ instead of "
                     "generating them (e.g. <earlier out>/_side)")
     ap.add_argument("--refs-only", action="store_true", help="only write the reference folders (no rendering)")

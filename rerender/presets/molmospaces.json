@@ -24,5 +24,6 @@
   "default_id": 0,
   "near_m": 0.005,
   "far_m": 80.0,
-  "robot_description": "The robot is a real white Franka Panda arm with a black Robotiq two-finger gripper."
+  "robot_description": "The robot is a real white Franka Panda arm with a black Robotiq two-finger gripper.",
+  "robot_photos": "robot_photos/franka_robotiq"
 }

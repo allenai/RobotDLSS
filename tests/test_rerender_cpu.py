@@ -94,6 +94,29 @@ def test_robot_photos(tmp_path):
     assert crop.shape == (256, 256, 3) and m.shape == (256, 256) and m.any()
 
 
+def test_shipped_robot_photos(tmp_path):
+    p = config.load_preset("molmospaces")
+    folder = p.robot_photos_dir()
+    assert folder.endswith("robot_photos/franka_robotiq")
+    photos = refgen.load_robot_photos(folder)
+    assert len(photos) == 2
+    for ph in photos:
+        assert 0.03 < ph["mask"].mean() < 0.3                      # the arm, not the whole picture
+        crop, m = refgen.robot_crop(ph)
+        assert crop.shape == (256, 256, 3) and m.mean() > 0.1
+    # a preset of your own: relative to the preset file first; a missing folder is an error, not a silent fallback
+    (tmp_path / "arm").mkdir()
+    (tmp_path / "arm" / "refs.json").write_text(json.dumps(dict(refs=[])))
+    f = tmp_path / "mine.json"
+    f.write_text(json.dumps(dict(name="mine", robot_photos="arm")))
+    assert config.load_preset(str(f)).robot_photos_dir() == str(tmp_path / "arm")
+    f.write_text(json.dumps(dict(name="mine", robot_photos="missing")))
+    with pytest.raises(FileNotFoundError):
+        config.load_preset(str(f)).robot_photos_dir()
+    f.write_text(json.dumps(dict(name="mine")))
+    assert config.load_preset(str(f)).robot_photos_dir() == ""
+
+
 def test_claims(tmp_path):
     a = worker.Claims(tmp_path, worker=0, stale_h=1.0)
     b = worker.Claims(tmp_path, worker=1, stale_h=1.0)

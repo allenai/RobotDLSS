@@ -19,8 +19,8 @@ recorded with. That is all RobotDLSS needs besides reference pictures, so nothin
    virtual close-ups of the task objects are edited into "photos" by
    [FLUX.2 [klein] 4B](https://huggingface.co/black-forest-labs/FLUX.2-klein-4B). Every copy draws its own look
    (table, walls, floor, lighting, object colours) from a seed, so two copies of one episode look different but each
-   copy is consistent. Automatic checks drop edits that moved the layout or disagree in colour. A robot photo is
-   added. The result is a normal reference folder ([references.md](references.md)).
+   copy is consistent. Automatic checks drop edits that moved the layout or disagree in colour. A photo of the real
+   robot is added. The result is a normal reference folder ([references.md](references.md)).
 3. **Rendering.** All cameras of the episode are rendered together in one streaming call with the long-term memory
    on, at short side 256, with `speed="fast"`.
 4. **Writing.** The output is upsampled to the recorded size and written as H.264 with the recorded file names,
@@ -113,8 +113,7 @@ robot must be white-grey in the id picture, the objects coloured, the walls and 
 ### 2. Look at the references of a few episodes
 
 ```bash
-python -m rerender run --split $SPLIT --out $OUT --copies 0,1 --gpus 0 --max-episodes 4 --refs-only \
-    --robot-refs my_robot_photos/
+python -m rerender run --split $SPLIT --out $OUT --copies 0,1 --gpus 0 --max-episodes 4 --refs-only
 ```
 
 `--refs-only` writes the reference folders to `$OUT/_side/copy<k>/<key>/` and renders nothing. Look at a few of them:
@@ -129,7 +128,7 @@ python -m rerender compare --out $OUT --page $OUT/_compare --copies 0,1
 ```
 
 `--refs-from $OUT/_side` reuses the references of step 2 (the same four episodes: the episode order is fixed);
-leave it out, and add `--robot-refs`, to make them in the same run. The first
+leave it out to make them in the same run. The first
 episode takes a few minutes longer: `speed="fast"` compiles its programs once per process. Open
 `$OUT/_compare/index.html` in a browser: per episode one video with a row per camera and a column per version
 (recorded, copy 0, copy 1), and the references each copy used.
@@ -137,7 +136,7 @@ episode takes a few minutes longer: `speed="fast"` compiles its programs once pe
 ### 4. The full run
 
 ```bash
-python -m rerender run --split $SPLIT --out $OUT --copies 0,1 --gpus all --robot-refs my_robot_photos/
+python -m rerender run --split $SPLIT --out $OUT --copies 0,1 --gpus all
 ```
 
 - **Progress:** `python -m rerender status --out $OUT` (finished episodes, frames, failures, speed). Per episode:
@@ -196,7 +195,8 @@ Which cameras are rendered and how bodies become instance ids is set by a preset
     {"match": "^workspace_table/", "id": 40, "role": "support"}
   ],
   "default_id": 0,
-  "robot_description": "The robot is a real white Franka Panda arm with a black Robotiq two-finger gripper."
+  "robot_description": "The robot is a real white Franka Panda arm with a black Robotiq two-finger gripper.",
+  "robot_photos": "robot_photos/franka_robotiq"
 }
 ```
 
@@ -208,6 +208,7 @@ Which cameras are rendered and how bodies become instance ids is set by a preset
 | `default_id` | id of every other body: `0`, modelled background |
 | `near_m`, `far_m` | depth clip planes in metres (default 0.005 and 80) |
 | `robot_description` | one sentence about the robot for the edit prompts |
+| `robot_photos` | the default robot photo folder ([References](#references)), relative to the preset file or to `rerender/`; leave it out for none |
 
 Write your own file and pass it with `--preset my_preset.json`. Run `check` until `instances` lists the right bodies
 and `check.jpg` shows the robot and objects in the id picture.
@@ -224,7 +225,7 @@ Each copy gets seven references of fixed sizes, so that `speed="fast"` compiles 
 |---|---|---|
 | 1-3 | scene frames | the first frame of three static cameras, edited by FLUX.2 [klein]: the first with the full look prompt, the others with the first edit as a second input image ("same room, same materials"). Each carries the simulated id map and is the aligned frame (`camera_of`) of its camera |
 | 4-6 | object close-ups | virtual cameras aimed at the object to move, the receptacle and the nearest other object, edited one by one, cut to a square around the object, with its mask and id |
-| 7 | robot | one of your robot photos, cut to the robot and padded to a square, with its mask and id 1 |
+| 7 | robot | one of the robot photos, cut to the robot and padded to a square, with its mask and id 1 |
 
 Checks, recorded in `refs.json["record"]`:
 
@@ -236,7 +237,10 @@ Checks, recorded in `refs.json["record"]`:
 - **Object colour:** each close-up must match the same object in the scene frames (chroma at most 20, lightness at
   most 35 apart). A close-up that fails is replaced by a cut of the object from the scene frame where it is largest.
 
-**Robot photos.** Give a folder in the reference format with photos of your real robot:
+**Robot photos.** The robot reference is a real photo of the robot. The `molmospaces` preset uses two photos that
+ship with the workflow, `rerender/robot_photos/franka_robotiq/`: a real Franka Research 3 arm with a Robotiq 2F-85
+gripper, the robot of the MolmoSpaces scenes. Each copy uses one of them, chosen by its seed. If your robot looks
+different, give a folder in the same format with photos of yours:
 
 ```text
 my_robot_photos/
@@ -245,11 +249,11 @@ my_robot_photos/
   arm_left.jpg, arm_left_mask.png, ...
 ```
 
-Two to four photos of the arm and gripper from different sides, in a pose similar to the episodes, with single-channel
-PNG masks (255 on the robot). Photos labelled with an `iid_map` (robot pixels 1) also work. Each copy uses one of
-them, chosen by its seed. Without `--robot-refs`, the robot reference is a cut of the robot from the edited scene
-frame where it is largest. That keeps every episode renderable, but an edited robot is often wrong in detail; real
-photos give a more faithful robot.
+and pass `--robot-refs my_robot_photos/`, or set `robot_photos` in your preset. Two to four photos of the arm and
+gripper from different sides, in a pose similar to the episodes, with single-channel PNG masks (255 on the robot).
+Photos labelled with an `iid_map` (robot pixels 1) also work. With `--robot-refs none`, or a preset without
+`robot_photos`, the robot reference is a cut of the robot from the edited scene frame where it is largest. That keeps
+every episode renderable, but an edited robot is often wrong in detail; real photos give a more faithful robot.
 
 **Reusing references.** `--refs-from <dir>` reads `<dir>/copy<k>/<key>/refs.json` instead of generating, for example
 to re-render with a newer model and the same look, or with references you made yourself.

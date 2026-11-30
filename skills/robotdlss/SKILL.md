@@ -148,9 +148,11 @@ the repository. Detail: `docs/rerender.md`.
    camera; open `check.jpg` and confirm the robot (white-grey) and the objects (coloured) in the id picture. If the
    bodies are named differently from the `molmospaces` preset, copy `rerender/presets/molmospaces.json`, adapt
    `cameras` and the `ids` rules, and pass `--preset`.
-3. **Ask the user once for robot photos**: two to four photos of their real arm and gripper with masks, as a
-   reference folder (`refs.json` entries with `"kind": "crop"`, `"mask"`, `"iid": 1`). Without them the robot
-   reference is cut from an edited frame; say that real photos give a more faithful robot.
+3. **Robot photos**: the `molmospaces` preset uses the shipped photos of a real Franka arm with a Robotiq 2F-85
+   gripper (`rerender/robot_photos/franka_robotiq/`). If the user's robot looks different, ask once for two to four
+   photos of their real arm and gripper with masks, as a reference folder (`refs.json` entries with
+   `"kind": "crop"`, `"mask"`, `"iid": 1`), passed with `--robot-refs DIR`. `--robot-refs none` cuts the robot from
+   an edited frame instead; say that real photos give a more faithful robot.
 4. **Preview references**: `python -m rerender run --split $SPLIT --out $OUT --copies 0,1 --gpus 0
    --max-episodes 4 --refs-only [--robot-refs DIR]`. Look at `$OUT/_side/copy*/<key>/` (three scene frames, three
    object close-ups, one robot picture per copy).

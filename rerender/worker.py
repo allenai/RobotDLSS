@@ -361,8 +361,12 @@ class Worker:
         import torch
         from . import refgen, render
         t0 = time.time()
-        if self.a.robot_refs:
-            self.robot_photos = refgen.load_robot_photos(self.a.robot_refs)
+        robot_refs = self.a.robot_refs or self.preset.robot_photos_dir()
+        if robot_refs and robot_refs.lower() != "none":
+            self.robot_photos = refgen.load_robot_photos(robot_refs)
+            log(f"[robot photos] {len(self.robot_photos)} from {robot_refs}")
+        else:
+            log("[robot photos] none: the robot reference is cut from an edited scene frame")
         renderer = None
         if not self.a.refs_only:
             renderer = render.make_renderer(self.a.renderer, model=self.a.model, flux=self.a.flux, speed=self.a.speed,

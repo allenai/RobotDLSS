@@ -58,7 +58,7 @@ Never paste a token into a chat or commit it to a file. `hf auth login` stores i
 
 | error or symptom | cause and fix |
 |---|---|
-| the first clip takes minutes with `speed="fast"` | expected: `torch.compile`. Use `speed="balanced"` for tests |
+| the first clip takes minutes with `speed="fast"` | expected: `torch.compile` (about 3 minutes for the example clip). Compilation runs on the CPU: on a machine whose CPUs are busy with other jobs it took 30 minutes in our tests. Use `speed="balanced"` for tests, and reserve CPU cores for the job on shared clusters |
 | every clip takes minutes with `fast` | each clip has a new layout (size, number of cameras, references, length). Keep them fixed ([tips.md](tips.md#batch-rendering-with-speedfast)), or use `balanced` |
 | `fast` becomes slow after a few clips with different layouts (torch may print recompilation warnings) | the per-process limit of compiled variants is reached. One layout per process |
 | `RuntimeError: CUDA error: device kernel image is invalid` on a Blackwell GPU | NVIDIA driver older than 580 with a CUDA 13 assembler. The package pins Triton's bundled CUDA 12 `ptxas` automatically (log line `[robotdlss] Triton ptxas pinned to ...`). If the line is missing, set `TRITON_PTXAS_BLACKWELL_PATH` to `<site-packages>/triton/backends/nvidia/bin/ptxas`, and set `TORCH_DISABLE_NATIVE_JIT=1` |

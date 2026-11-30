@@ -1,0 +1,18 @@
+{
+ "refs": [
+  {
+   "file": "franka_robotiq_1.jpg",
+   "kind": "crop",
+   "mask": "franka_robotiq_1_mask.png",
+   "iid": 1,
+   "source": "photo of a real Franka Research 3 arm with a Robotiq 2F-85 gripper; mask: robot pixels"
+  },
+  {
+   "file": "franka_robotiq_2.jpg",
+   "kind": "crop",
+   "mask": "franka_robotiq_2_mask.png",
+   "iid": 1,
+   "source": "photo of a real Franka Research 3 arm with a Robotiq 2F-85 gripper; mask: robot pixels"
+  }
+ ]
+}
