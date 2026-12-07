@@ -16,7 +16,7 @@ re-rendered dataset are on the Hugging Face Hub.
 
 ![Simulated input, reference photos and the RobotDLSS output](docs/assets/teaser.jpg)
 
-Paper (arXiv link: coming soon) | [Project page](https://automatic-funicular-2my1k2w.pages.github.io/) (private for now) |
+Paper (arXiv link: coming soon) | [Project page](https://jubilant-sniffle-gk7wvrl.pages.github.io/) (private for now) |
 [Docs](docs/quickstart.md) |
 [Model](https://huggingface.co/allenai/RobotDLSS) |
 [Dataset](https://huggingface.co/datasets/allenai/RobotDLSS-MolmoSpaces)
