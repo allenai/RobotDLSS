@@ -1,9 +1,7 @@
 <p>
   <a href="https://allenai.org"><img align="right" src="docs/assets/ai2_logo_header.svg" alt="Ai2 (Allen Institute for AI)" height="112"></a>
-  <picture>
-    <source media="(prefers-color-scheme: dark)" srcset="docs/assets/robotdlss_logo_dark.svg">
-    <img src="docs/assets/robotdlss_logo_light.svg" alt="RobotDLSS" height="112">
-  </picture>
+  <img src="docs/assets/robotdlss_logo_light.svg#gh-light-mode-only" alt="RobotDLSS" height="112">
+  <img src="docs/assets/robotdlss_logo_dark.svg#gh-dark-mode-only" alt="RobotDLSS" height="112">
 </p>
 
 # Sim-to-Real Rendering from Reference Images
