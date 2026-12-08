@@ -348,8 +348,11 @@
       const v = this.variant, box = this.refsBox, btn = this.refsBtn;
       if (!v.refs || !v.refs.sets.length || this.data.refs === false) { btn.hidden = true; box.hidden = true; return; }
       const shown = this.views.flatMap((w) => [w.a, w.b]);
-      const right = this.views.map((w) => w.b).filter(Boolean);
-      let sets = v.states.length > 1 ? v.refs.sets.filter((s) => s.panels.some((k) => right.includes(k))) : [];
+      // with states: the panels that change with the state (on either side of the line) choose the photos
+      const keysOf = (st) => st.views.flat().filter(Boolean);
+      const common = v.states.length > 1 ? keysOf(v.states[0]).filter((k) => v.states.every((st) => keysOf(st).includes(k))) : [];
+      const fresh = shown.filter((k) => k && !common.includes(k));
+      let sets = v.states.length > 1 ? v.refs.sets.filter((s) => s.panels.some((k) => fresh.includes(k))) : [];
       if (!sets.length) sets = v.refs.sets.filter((s) => s.panels.some((k) => shown.includes(k)));
       if (!sets.length) sets = [v.refs.sets[0]];
       const seen = new Set(), items = [], held = new Map();
