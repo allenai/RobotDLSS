@@ -24,7 +24,7 @@ Wrong-looking output without an error is covered in [tips.md](tips.md) and the s
 | `info` prints `triton: not installed` | Triton comes with the Linux CUDA builds of torch and is needed for `speed="fast"` only. Reinstall torch from the `cu129` index, or use `balanced` |
 | `info` prints `av: not installed` | optional; without it results are written as PNG frames instead of mp4. Install the extra: `uv pip install -e ".[video]"`, or `uv pip install av` |
 | errors inside `transformers` after an upgrade, or `info` shows transformers 5.x | transformers below 5 is required for now: `uv pip install "transformers>=4.57,<5"` |
-| `git` asks for a password or fails with `Repository not found` during `uv pip install "robotdlss[video] @ git+https://..."` | the code repository is private for now; set up git credentials for GitHub, or clone first and install from the folder |
+| `git` asks for a password or fails with `Repository not found` during `uv pip install "robotdlss[video] @ git+https://..."` | a typo in the URL: it is `https://github.com/allenai/RobotDLSS`. Without git access from this machine, clone or download the repository elsewhere and install from the folder |
 | `ImportError: libGL.so.1` when importing `cv2` | another package installed the non-headless OpenCV over the headless one: `uv pip uninstall opencv-python && uv pip install --reinstall opencv-python-headless` |
 
 Tested versions: Python 3.12, torch 2.13.0 (`cu129`), triton 3.7.1, diffusers 0.39.0, transformers 4.57.6,
@@ -35,8 +35,7 @@ libraries, try the tested versions first.
 
 | error pattern | cause and fix |
 |---|---|
-| `401 Client Error`, `RepositoryNotFoundError` or `Repository Not Found` for `allenai/RobotDLSS` | not logged in, or the account has no access (the repository is private for now). Run `hf auth login` in your own terminal, check with `hf auth whoami` |
-| the same after logging in | an old token in the environment overrides the login: `unset HF_TOKEN`, then retry |
+| `401 Client Error`, `RepositoryNotFoundError` or `Repository Not Found` for `allenai/RobotDLSS` | a typo in the repository id, or an invalid or expired token: the repositories are public and need no login, but a bad token is still sent. `unset HF_TOKEN` or run `hf auth logout`, then retry |
 | `GatedRepoError` or `403` for `black-forest-labs/FLUX.2-klein-4B` | open the model page on the Hub with the same account and accept its terms |
 | `FileNotFoundError: RobotDLSS model files not found: [...]` | `--model` / `model=` is a local folder without `config.json` and `model.safetensors` |
 | `FileNotFoundError: <folder>: no transformer/ folder (expected a diffusers layout of FLUX.2 [klein] 4B)` | `--flux` / `flux=` is a local folder that is not the diffusers layout; it needs `transformer/`, `vae/`, `scheduler/` |

@@ -38,20 +38,12 @@ The rest of this section is written for the agent. Execute the steps in order. D
    Without `uv`: `python3 -m venv .venv && source .venv/bin/activate`, then the same two installs with `pip`.
    The extra `video` adds PyAV for mp4 output. If the user's project already has an environment with torch 2.6 or
    newer, install into it instead: `uv pip install -e ".[video]"` from this folder, or
-   `uv pip install "robotdlss[video] @ git+https://github.com/allenai/RobotDLSS"` (needs git credentials while the
-   repository is private).
+   `uv pip install "robotdlss[video] @ git+https://github.com/allenai/RobotDLSS"`.
 
-3. **Hub access.** The model repository is private for now. Ask the user to run this in their own terminal:
-
-   ```bash
-   hf auth login
-   ```
-
-   Never ask the user to paste a token into the chat, and never write a token into a file. Verify afterwards:
-
-   ```bash
-   hf auth whoami
-   ```
+3. **Hub access.** Nothing to do: the RobotDLSS weights and FLUX.2 [klein] 4B are public on the Hugging Face Hub and
+   download on first use without a login. If the user wants a token (for higher download limits), they run
+   `hf auth login` in their own terminal. Never ask the user to paste a token into the chat, and never write a token
+   into a file.
 
 4. **Check the installation.**
 
@@ -137,7 +129,7 @@ The rest of this section is written for the agent. Execute the steps in order. D
 
 ## By hand
 
-1. Install and log in.
+1. Install.
 
    ```bash
    git clone https://github.com/allenai/RobotDLSS.git
@@ -146,7 +138,6 @@ The rest of this section is written for the agent. Execute the steps in order. D
    source .venv/bin/activate
    uv pip install torch==2.13.0 --index-url https://download.pytorch.org/whl/cu129
    uv pip install -e ".[video]"
-   hf auth login
    python -m robotdlss info
    ```
 

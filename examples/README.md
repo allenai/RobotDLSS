@@ -13,8 +13,7 @@ Run all commands from the repository root, inside the environment of the [quicks
 
 ## Get the example clip
 
-The clip is stored in the model repository on the Hugging Face Hub (`hf auth login` first; the repository is private
-for now):
+The clip is stored in the model repository on the Hugging Face Hub:
 
 ```bash
 hf download allenai/RobotDLSS examples/lab_clip.tar --local-dir .

@@ -4,7 +4,7 @@ After this page you know what the dataset contains, can download a few houses of
 description is.
 
 Dataset: [`allenai/RobotDLSS-MolmoSpaces`](https://huggingface.co/datasets/allenai/RobotDLSS-MolmoSpaces) on the
-Hugging Face Hub (private for now). The dataset card there is the complete reference; this page is a summary.
+Hugging Face Hub. The dataset card there is the complete reference; this page is a summary.
 
 ## What it is
 
@@ -76,7 +76,6 @@ print(episodes[0]["key"], episodes[0]["task"])
 
 ```bash
 uv pip install huggingface_hub pyarrow zstandard requests
-hf auth login                                   # in your own terminal; the repository is private for now
 
 # the tools
 hf download allenai/RobotDLSS-MolmoSpaces --repo-type dataset --include "tools/*" --local-dir rdlss_molmospaces

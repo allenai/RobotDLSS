@@ -15,7 +15,8 @@ you need detail. Install and the example clip (`examples/lab_clip`, downloaded f
 
 ## Rules
 
-- Never ask the user for a Hugging Face token. They run `hf auth login` in their own terminal.
+- The repositories are public: no Hugging Face login is needed. Never ask the user for a token; if they want one (for
+  higher download limits), they run `hf auth login` in their own terminal.
 - GPU work needs one NVIDIA GPU with 17 GiB or more free (a 24 GB card or larger). `robotdlss check` and all export work need no GPU.
 - Use `--speed balanced` for tests. Use `fast` only in a long-lived process with a fixed layout.
 - Look at pictures. `check.jpg` and the first rendered frames catch errors that no message reports.

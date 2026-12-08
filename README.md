@@ -65,7 +65,7 @@ pip install torch==2.13.0 --index-url https://download.pytorch.org/whl/cu129
 pip install -e ".[video]"
 ```
 
-Without a clone, into an existing environment (the repository is private for now, so git needs your credentials):
+Without a clone, into an existing environment:
 
 ```bash
 uv pip install "robotdlss[video] @ git+https://github.com/allenai/RobotDLSS"
@@ -73,12 +73,6 @@ uv pip install "robotdlss[video] @ git+https://github.com/allenai/RobotDLSS"
 
 The extra `video` installs PyAV for mp4 output; without it results are written as PNG frames. The torch line installs
 the tested build (2.13, CUDA 12.9); skip it to keep a torch you already have (2.6 or newer).
-
-Log in to the Hugging Face Hub once, in your own terminal (the model repository is private for now):
-
-```bash
-hf auth login
-```
 
 Check the installation:
 
