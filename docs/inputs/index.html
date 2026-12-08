@@ -1,0 +1,659 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Inputs: the clip folder and the View fields · RobotDLSS docs</title>
+<meta name="description" content="After this page you can export one simulated episode from your simulator in the format RobotDLSS reads, and verify it.">
+<meta name="color-scheme" content="light dark">
+<link rel="icon" href="../../static/img/favicon.ico?v=804000a5" sizes="48x48">
+<link rel="icon" href="../../static/img/favicon.svg?v=491abe92" type="image/svg+xml">
+<link rel="apple-touch-icon" href="../../static/img/apple-touch-icon.png?v=ebcd37d4">
+<script>try{var t=localStorage.getItem('rd-theme');if(t==='light'||t==='dark')document.documentElement.dataset.theme=t}catch(e){}</script>
+<link rel="stylesheet" href="../../static/css/site.css?v=fc82b238">
+<link rel="alternate" type="text/markdown" href="../inputs.md" title="This page as Markdown">
+</head>
+<body class="is-docs">
+<a class="skip" href="#main">Skip to content</a>
+<header class="nav">
+  <div class="nav-in">
+    <a class="brand" href="../../" aria-label="RobotDLSS home">
+      <img class="brand-mark" src="../../static/img/logo_mark.svg?v=491abe92" width="26" height="26" alt="">
+      <span>Robot<span class="brand-dlss">DLSS</span></span>
+    </a>
+    <nav aria-label="Main">
+      <a class="nav-opt" href="../../#showcase">Showcase</a>
+      <a class="nav-opt" href="../../#applications">Applications</a>
+      <a href="../../docs/" aria-current="true">Docs</a>
+      <a href="https://github.com/allenai/RobotDLSS" rel="noopener">Code</a>
+    </nav>
+    <button type="button" class="theme" data-theme-toggle aria-label="Switch theme">
+      <svg class="i-sun" viewBox="0 0 24 24" width="18" height="18" aria-hidden="true"><circle cx="12" cy="12" r="4.2" fill="none" stroke="currentColor" stroke-width="1.8"/><path d="M12 2.5v2.5M12 19v2.5M2.5 12H5M19 12h2.5M5.3 5.3l1.8 1.8M16.9 16.9l1.8 1.8M5.3 18.7l1.8-1.8M16.9 7.1l1.8-1.8" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/></svg>
+      <svg class="i-moon" viewBox="0 0 24 24" width="18" height="18" aria-hidden="true"><path d="M20 14.2A8 8 0 0 1 9.8 4a8 8 0 1 0 10.2 10.2z" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"/></svg>
+    </button>
+  </div>
+</header>
+<main id="main">
+<div class="docs">
+  <aside class="docs-side">
+    <details class="docs-menu" open>
+      <summary>Documentation</summary>
+      <nav aria-label="Documentation">
+        <ul>
+          <li><a href="../">Documentation</a></li>
+          <li><a href="../quickstart/">Quickstart</a></li>
+          <li><a href="../inputs/" aria-current="page">Inputs: the clip folder and the View fields</a></li>
+          <li><a href="../references/">Reference photos</a></li>
+          <li><a href="../tips/">Tips and failure modes</a></li>
+          <li><a href="../python-api/">Python API</a></li>
+          <li><a href="../cli/">Command line</a></li>
+          <li><a href="../data/">The RobotDLSS-MolmoSpaces dataset</a></li>
+          <li><a href="../rerender/">Re-render a MuJoCo dataset</a></li>
+          <li><a href="../troubleshooting/">Troubleshooting</a></li>
+        </ul>
+        <p class="docs-side-foot"><a href="../../llms.txt">llms.txt</a> · <a href="../../llms-full.txt">llms-full.txt</a></p>
+      </nav>
+    </details>
+  </aside>
+
+  <article class="docs-main">
+    <div class="docs-tools">
+      <button type="button" class="tool" data-copy-md="../inputs.md">Copy page as Markdown</button>
+      <a class="tool" href="../inputs.md">View as Markdown</a>
+    </div>
+    <h1>Inputs: the clip folder and the View fields</h1>
+    <div class="prose">
+<p>After this page you can export one simulated episode from your simulator in the format RobotDLSS reads, and verify it.</p>
+<p>One <em>clip</em> is one episode: 1 to 5 cameras with the same number of frames, plus one set of reference photos
+(<a href="../references/">references.md</a>). Give it either as a folder on disk or as <code>robotdlss.View</code> objects in Python.
+Both carry the same fields.</p>
+<h2 id="what-each-camera-provides">What each camera provides <a class="header-anchor" href="#what-each-camera-provides">#</a></h2>
+<div class="table-wrap"><table>
+<thead>
+<tr>
+<th>field</th>
+<th>shape, dtype, unit</th>
+<th>required</th>
+<th>rule</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>rgb</code></td>
+<td><code>(T, H, W, 3)</code> uint8</td>
+<td>yes</td>
+<td>the simulator's colour render; any renderer, any look</td>
+</tr>
+<tr>
+<td><code>depth</code></td>
+<td><code>(T, H, W)</code> float, metres</td>
+<td>recommended</td>
+<td>planar depth: distance along the optical axis (z), not along the ray; <code>0</code>, <code>inf</code> or <code>nan</code> = no hit</td>
+</tr>
+<tr>
+<td><code>ids</code></td>
+<td><code>(T, H, W)</code> uint8</td>
+<td>recommended</td>
+<td>instance ids, see <a href="#instance-ids">Instance ids</a></td>
+</tr>
+<tr>
+<td><code>normal</code></td>
+<td><code>(T, H, W, 3)</code> float, unit vectors</td>
+<td>no</td>
+<td>camera-space surface normals in the clip's axis convention; computed from <code>depth</code> when missing; ignored without <code>depth</code></td>
+</tr>
+<tr>
+<td><code>focal</code></td>
+<td>float, pixels</td>
+<td>recommended</td>
+<td>focal length in pixels of the given <code>W x H</code> image; without it a 60 degree horizontal field of view is assumed</td>
+</tr>
+<tr>
+<td><code>cam_to_world</code></td>
+<td><code>(4, 4)</code> or <code>(T, 4, 4)</code> float</td>
+<td>recommended</td>
+<td>camera-to-world matrix, translation in metres; see <a href="#cameras">Cameras</a>. Leaving it out is supported (<a href="#without-camera-poses">Without camera poses</a>)</td>
+</tr>
+<tr>
+<td><code>static</code></td>
+<td>bool</td>
+<td>yes</td>
+<td><code>True</code> when the camera does not move during the clip</td>
+</tr>
+<tr>
+<td><code>name</code></td>
+<td>str</td>
+<td>yes</td>
+<td>unique camera name; references point to it with <code>camera_of</code></td>
+</tr>
+</tbody>
+</table></div>
+<p>Camera model: ideal pinhole, square pixels (<code>fx = fy = focal</code>), principal point at the image centre, no distortion.
+There is no <code>cx</code>, <code>cy</code> or <code>fy</code> input. If your camera differs, crop or resample the images (and depth and ids, with
+nearest-neighbour sampling) to a centred pinhole first.</p>
+<p>All frames of one camera have the same size. Different cameras may have different sizes and aspect ratios.</p>
+<h2 id="the-clip-folder">The clip folder <a class="header-anchor" href="#the-clip-folder">#</a></h2>
+<pre><code class="language-text">my_clip/
+  clip.json
+  cameras/&lt;name&gt;/rgb/000000.png, 000001.png, ...     (or cameras/&lt;name&gt;/rgb.mp4)
+  cameras/&lt;name&gt;/depth.npz        key &quot;depth&quot;   (T, H, W) float16 / float32, metres        [optional]
+  cameras/&lt;name&gt;/ids.npz          key &quot;ids&quot;     (T, H, W) uint8                            [optional]
+  cameras/&lt;name&gt;/normal.npz       key &quot;normal&quot;  (T, H, W, 3) float16 / float32             [optional]
+  cameras/&lt;name&gt;/cam_to_world.npy (4, 4) or (T, 4, 4)                                      [optional]
+  refs/refs.json + the reference photos, masks and id maps
+</code></pre>
+<p><code>clip.json</code>:</p>
+<pre><code class="language-json">{
+  &quot;format&quot;: &quot;robotdlss-clip-v1&quot;,
+  &quot;fps&quot;: 15.0,
+  &quot;convention&quot;: &quot;opengl&quot;,
+  &quot;cameras&quot;: [
+    {&quot;name&quot;: &quot;front&quot;, &quot;static&quot;: true, &quot;focal&quot;: 611.2},
+    {&quot;name&quot;: &quot;wrist&quot;, &quot;static&quot;: false, &quot;focal&quot;: 462.0}
+  ]
+}
+</code></pre>
+<div class="table-wrap"><table>
+<thead>
+<tr>
+<th>key</th>
+<th>meaning</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>format</code></td>
+<td>must be exactly <code>&quot;robotdlss-clip-v1&quot;</code></td>
+</tr>
+<tr>
+<td><code>fps</code></td>
+<td>frame rate of the stored frames, in Hz (default 10 when missing)</td>
+</tr>
+<tr>
+<td><code>convention</code></td>
+<td><code>&quot;opencv&quot;</code> (default) or <code>&quot;opengl&quot;</code>: the axis convention of every <code>cam_to_world.npy</code> and <code>normal.npz</code> of this clip</td>
+</tr>
+<tr>
+<td><code>cameras</code></td>
+<td>list, in render order; each entry has <code>name</code>, <code>static</code> (default false) and <code>focal</code> (pixels; may be null)</td>
+</tr>
+<tr>
+<td><code>times</code></td>
+<td>optional list of <code>T</code> frame times in seconds (default: frame index / <code>fps</code>); use it for uneven frame spacing</td>
+</tr>
+</tbody>
+</table></div>
+<p>Rules of the loader:</p>
+<ul>
+<li>RGB frames are read from <code>rgb/</code> in sorted file-name order (<code>.png</code>, <code>.jpg</code>, <code>.jpeg</code>). Zero-pad the numbers.
+When <code>rgb/</code> is absent, <code>rgb.mp4</code> is read. Prefer PNG: video compression changes the input.</li>
+<li>The first camera in <code>clip.json</code> defines <code>T</code>. Every other camera must have the same number of frames.</li>
+<li><code>.npz</code> arrays are read from the named key and cut to the first <code>T</code> frames.</li>
+<li>Write <code>depth.npz</code> as float32. float16 has a resolution of about 2 mm at 3 m.</li>
+</ul>
+<p>Write the folder with <code>robotdlss.save_clip</code> rather than by hand:</p>
+<pre><code class="language-python">from robotdlss import View, save_clip
+
+views = [
+    View(rgb=rgb_front, depth=depth_front, ids=ids_front, focal=611.2, cam_to_world=c2w_front, static=True, name=&quot;front&quot;),
+    View(rgb=rgb_wrist, depth=depth_wrist, ids=ids_wrist, focal=462.0, cam_to_world=c2w_wrist, static=False, name=&quot;wrist&quot;),
+]
+save_clip(&quot;my_clip&quot;, views, fps=15, convention=&quot;opengl&quot;, refs_from=&quot;my_refs&quot;)   # refs_from: folder with refs.json
+</code></pre>
+<p><code>save_clip</code> raises <code>ValueError</code> when <code>ids</code> holds values outside <code>0..255</code>: map the simulator's ids to the table below
+first. For uneven frame spacing pass <code>times=&lt;seconds per frame&gt;</code>; it is stored in <code>clip.json</code>.</p>
+<h2 id="instance-ids">Instance ids <a class="header-anchor" href="#instance-ids">#</a></h2>
+<div class="table-wrap"><table>
+<thead>
+<tr>
+<th>id</th>
+<th>meaning</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>0</code></td>
+<td>modelled background: table, walls, floor, fixed furniture</td>
+</tr>
+<tr>
+<td><code>1</code></td>
+<td>the robot: every link, gripper included; all robots share id 1</td>
+</tr>
+<tr>
+<td><code>2</code>..<code>9</code></td>
+<td>reserved; do not use</td>
+</tr>
+<tr>
+<td><code>10</code>..<code>254</code></td>
+<td>objects: one id per object, constant over the clip</td>
+</tr>
+<tr>
+<td><code>255</code></td>
+<td>unknown: pixels the simulator does not model, or that you cannot label</td>
+</tr>
+</tbody>
+</table></div>
+<p>The ids connect the simulated frames to the references: object 10 in <code>ids</code> takes its appearance from the reference
+photos labelled 10. Use the same number in both places.</p>
+<p>Without <code>ids</code>, references are matched by image content only. That works for simple scenes and fails when two objects
+look alike in the simulator.</p>
+<h3 id="in-fill">In-fill <a class="header-anchor" href="#in-fill">#</a></h3>
+<p>A pixel with invalid depth (<code>0</code>, <code>inf</code>, <code>nan</code>) and id <code>255</code> is an in-fill pixel: the model paints it from the
+references instead of translating the simulated colour. Use this for background that the simulator does not model.</p>
+<ul>
+<li>It needs a reference that shows that background, best a photo taken from the same static camera
+(<a href="../references/#the-aligned-frame-camera_of">references.md</a>).</li>
+<li>Paint in-fill pixels flat mid-grey <code>(128, 128, 128)</code> in <code>rgb</code>. This is the form the model saw most often.</li>
+<li>In-fill applies only to views that have <code>depth</code>. A view without depth is never marked as in-fill, because
+nothing tells modelled from unmodelled pixels.</li>
+<li><code>infill=False</code> (command line: <code>--no-infill</code>) turns in-fill off for the whole call.</li>
+<li><code>render_info.json</code> reports the in-fill share per camera as <code>infill_share</code>.</li>
+</ul>
+<h2 id="cameras">Cameras <a class="header-anchor" href="#cameras">#</a></h2>
+<p><code>cam_to_world</code> maps camera coordinates to world coordinates: <code>X_world = R @ X_cam + t</code>, with <code>R</code> the upper-left 3 x 3
+block and <code>t</code> the last column, in metres. The axis convention is declared once per clip:</p>
+<div class="table-wrap"><table>
+<thead>
+<tr>
+<th><code>convention</code></th>
+<th>camera axes</th>
+<th>typical source</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>&quot;opencv&quot;</code> (default)</td>
+<td>+x right, +y down, +z forward (into the scene)</td>
+<td>OpenCV, ROS optical frames, COLMAP</td>
+</tr>
+<tr>
+<td><code>&quot;opengl&quot;</code></td>
+<td>+x right, +y up, the camera looks along -z</td>
+<td>MuJoCo <code>cam_xpos</code> / <code>cam_xmat</code>, OpenGL, Blender, USD</td>
+</tr>
+</tbody>
+</table></div>
+<p>The package converts internally. The world frame is arbitrary: only the relative poses between the cameras, and over
+time, matter. Consequences:</p>
+<ul>
+<li>Several cameras: all poses must be in the same world frame.</li>
+<li>A moving camera needs one pose per frame, <code>(T, 4, 4)</code>.</li>
+<li>Unknown poses: leave <code>cam_to_world</code> out. Never pass a guessed pose.</li>
+</ul>
+<h3 id="without-camera-poses">Without camera poses <a class="header-anchor" href="#without-camera-poses">#</a></h3>
+<p>Rendering without <code>cam_to_world</code> is supported. It is a weaker mode:</p>
+<div class="table-wrap"><table>
+<thead>
+<tr>
+<th>camera</th>
+<th>what it still has</th>
+<th>what is lost</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>static, no pose</td>
+<td>its intrinsics (<code>focal</code>) and its aligned frame: a <code>camera_of</code> photo is still used</td>
+<td>ray geometry between this camera and the other cameras, and between this camera and references of other viewpoints; matching falls back to image content and instance ids</td>
+</tr>
+<tr>
+<td>moving, no pose</td>
+<td>nothing camera-related</td>
+<td>the same, plus the camera's own motion; it cannot have an aligned frame in any case</td>
+</tr>
+</tbody>
+</table></div>
+<p>Depth, ids and the aligned frame matter more than poses. A single static camera with depth, ids and an aligned
+frame loses little. Several cameras without poses agree less with each other on colours and textures.</p>
+<p><strong>A wrong convention does not raise an error.</strong> The picture still renders; consistency between cameras and the use of
+reference photos with cameras get weaker. Always run the check below.</p>
+<h3 id="verify-the-camera">Verify the camera <a class="header-anchor" href="#verify-the-camera">#</a></h3>
+<p>Project a world point whose position you know (an object's centre, the robot base) into frame 0 and compare with the
+image and the depth. This one test covers the axis convention, the focal length, the depth unit and planar versus
+ray depth.</p>
+<pre><code class="language-python">import numpy as np
+
+def project(p_world, cam_to_world, focal, W, H, convention):
+    &quot;&quot;&quot;World point (3,) -&gt; pixel column u, pixel row v, planar depth z in metres.&quot;&quot;&quot;
+    x, y, z = (np.linalg.inv(cam_to_world) @ np.append(p_world, 1.0))[:3]
+    if convention == &quot;opengl&quot;:          # +y up, looking along -z  -&gt;  +y down, +z forward
+        y, z = -y, -z
+    return focal * x / z + (W - 1) / 2, focal * y / z + (H - 1) / 2, z
+
+u, v, z = project(object_position_world, c2w[0], focal, W, H, convention=&quot;opengl&quot;)
+print(u, v, z, depth[0, int(round(v)), int(round(u))], ids[0, int(round(v)), int(round(u))])
+</code></pre>
+<p>Pass when: <code>z &gt; 0</code>; <code>(u, v)</code> lies inside the image and on the object in <code>rgb[0]</code>; <code>ids</code> at that pixel is the object's
+id; <code>depth</code> at that pixel is smaller than <code>z</code> by less than the object's size (the surface is in front of the centre).
+Repeat with a point far from the image centre: planar and ray depth differ most there.</p>
+<p>Quick sanity checks without a known point:</p>
+<ul>
+<li>Forward axis: <code>forward = c2w[:3, 2]</code> for <code>&quot;opencv&quot;</code>, <code>-c2w[:3, 2]</code> for <code>&quot;opengl&quot;</code>. The vector from the camera
+position <code>c2w[:3, 3]</code> to the scene centre must have a positive dot product with <code>forward</code>.</li>
+<li>Up axis: for an upright camera, <code>-c2w[:3, 1]</code> (<code>&quot;opencv&quot;</code>) or <code>c2w[:3, 1]</code> (<code>&quot;opengl&quot;</code>) has a positive dot
+product with the world's up direction.</li>
+<li>Two cameras: unproject both depth maps to world points; the table plane must coincide.</li>
+</ul>
+<p>If your depth is ray distance <code>d</code> (distance from the camera centre), convert it:</p>
+<pre><code class="language-python">v, u = np.mgrid[0:H, 0:W]
+xn, yn = (u - (W - 1) / 2) / focal, (v - (H - 1) / 2) / focal
+depth = d / np.sqrt(1.0 + xn**2 + yn**2)
+</code></pre>
+<h2 id="output-size">Output size <a class="header-anchor" href="#output-size">#</a></h2>
+<p>The output is not the input size. Each camera is rendered at <code>short_side</code> (default 256) times its own aspect ratio,
+both sides multiples of 16: <code>long = round(short_side * long_in / short_in / 16) * 16</code>.</p>
+<div class="table-wrap"><table>
+<thead>
+<tr>
+<th>input <code>W x H</code></th>
+<th><code>short_side=256</code></th>
+<th><code>short_side=384</code></th>
+<th><code>short_side=512</code></th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>1280 x 720, 640 x 360</td>
+<td>448 x 256</td>
+<td>688 x 384</td>
+<td>912 x 512</td>
+</tr>
+<tr>
+<td>640 x 480</td>
+<td>336 x 256</td>
+<td>512 x 384</td>
+<td>688 x 512</td>
+</tr>
+<tr>
+<td>512 x 512</td>
+<td>256 x 256</td>
+<td>384 x 384</td>
+<td>512 x 512</td>
+</tr>
+</tbody>
+</table></div>
+<p>The input is centre-cropped to the output aspect (a few pixels at most) and area-resampled. To overlay input and
+output, resample the input the same way (<a href="../tips/#judge-the-output-quickly">tips.md</a>). Render the simulator at the
+output size or larger; a larger render is fine.</p>
+<h2 id="export-recipes">Export recipes <a class="header-anchor" href="#export-recipes">#</a></h2>
+<p>The recipes show one frame of one camera. Stack frames to <code>(T, ...)</code> arrays, build one <code>View</code> per camera and call
+<code>save_clip</code>. Lines marked <em>verify</em> depend on the simulator version: print shapes, dtypes and value ranges once.</p>
+<h3 id="mujoco">MuJoCo <a class="header-anchor" href="#mujoco">#</a></h3>
+<p>Complete script: <a href="https://github.com/allenai/RobotDLSS/blob/main/examples/export_mujoco.py"><code>examples/export_mujoco.py</code></a>. Convention: <code>&quot;opengl&quot;</code>.</p>
+<pre><code class="language-python">import mujoco
+import numpy as np
+
+model = mujoco.MjModel.from_xml_path(&quot;scene.xml&quot;)
+data = mujoco.MjData(model)
+H, W = 360, 640
+model.vis.global_.offheight = max(model.vis.global_.offheight, H)   # offscreen buffer must fit the image
+model.vis.global_.offwidth = max(model.vis.global_.offwidth, W)
+renderer = mujoco.Renderer(model, height=H, width=W)
+cam = &quot;front&quot;
+cam_id = mujoco.mj_name2id(model, mujoco.mjtObj.mjOBJ_CAMERA, cam)
+
+data.qpos[:] = qpos_t
+mujoco.mj_forward(model, data)
+
+renderer.update_scene(data, camera=cam)
+rgb = renderer.render().copy()                        # (H, W, 3) uint8
+
+renderer.enable_depth_rendering()
+renderer.update_scene(data, camera=cam)
+depth = renderer.render().copy()                      # (H, W) float32, metres along the optical axis
+renderer.disable_depth_rendering()
+
+renderer.enable_segmentation_rendering()
+renderer.update_scene(data, camera=cam)
+seg = renderer.render().copy()                        # (H, W, 2) int32: [..., 0] object id, [..., 1] object type
+renderer.disable_segmentation_rendering()
+
+is_geom = seg[..., 1] == int(mujoco.mjtObj.mjOBJ_GEOM)
+geom = np.where(is_geom, seg[..., 0], 0)
+ids = np.where(is_geom, geom_to_id[geom], 255).astype(np.uint8)   # geom_to_id: (ngeom,) uint8, built once (below)
+depth[seg[..., 0] &lt; 0] = 0.0                          # nothing rendered at this pixel: no hit
+
+c2w = np.eye(4)
+c2w[:3, :3] = data.cam_xmat[cam_id].reshape(3, 3)     # camera axes in the world: +x right, +y up, looks along -z
+c2w[:3, 3] = data.cam_xpos[cam_id]
+focal = 0.5 * H / np.tan(0.5 * np.radians(model.cam_fovy[cam_id]))   # fovy is the vertical field of view, degrees
+</code></pre>
+<p>Segmentation ids to RobotDLSS ids: MuJoCo labels geoms. Map each geom to its body, walk up the body tree until you
+reach a body you named, and assign that id.</p>
+<pre><code class="language-python">ROBOT_BODIES = [&quot;link0&quot;]                 # root body of the robot: its whole subtree becomes id 1
+OBJECT_BODIES = {&quot;mug&quot;: 10, &quot;bowl&quot;: 11}  # body name -&gt; id; the body's whole subtree gets the id
+
+body_to_id = np.zeros(model.nbody, np.uint8)          # default 0: modelled background
+named = {mujoco.mj_name2id(model, mujoco.mjtObj.mjOBJ_BODY, n): 1 for n in ROBOT_BODIES}
+named.update({mujoco.mj_name2id(model, mujoco.mjtObj.mjOBJ_BODY, n): i for n, i in OBJECT_BODIES.items()})
+for b in range(model.nbody):
+    p = b
+    while p != 0 and p not in named:
+        p = model.body_parentid[p]
+    body_to_id[b] = named.get(p, 0)
+geom_to_id = body_to_id[model.geom_bodyid]
+</code></pre>
+<p>Notes:</p>
+<ul>
+<li>With <code>enable_depth_rendering()</code>, <code>mujoco.Renderer</code> returns linear depth in metres along the optical axis. No
+conversion is needed. Pixels where nothing was hit come back at the far-plane distance
+(<code>model.vis.map.zfar * model.stat.extent</code>); set them to 0 as shown.</li>
+<li>If you read the raw OpenGL depth buffer yourself (<code>mjr_readPixels</code>), you must linearise it with the near and far
+planes <code>model.vis.map.znear * model.stat.extent</code> and <code>model.vis.map.zfar * model.stat.extent</code>. The mapping depends
+on the MuJoCo version (recent versions use a reversed depth buffer). <em>Verify</em>: copy the conversion from
+<code>mujoco/renderer.py</code> of your installed version instead of writing your own.</li>
+<li><code>cam_fovy</code> gives the focal length only for cameras defined by <code>fovy</code>. For cameras defined with explicit intrinsics
+or a shifted principal point (<code>cam_intrinsic</code>, <code>cam_sensorsize</code>), <em>verify</em> the focal length and resample to a
+centred pinhole when the principal point is off-centre.</li>
+<li>Headless machines: set <code>MUJOCO_GL=egl</code> before <code>import mujoco</code>.</li>
+<li>A camera is static when its pose is the same in every frame. Compare the poses; do not guess from the name.</li>
+<li>robosuite, dm_control, MolmoSpaces and other MuJoCo-based simulators: get the <code>MjModel</code> and <code>MjData</code> and use this
+recipe. Their own render wrappers may return vertically flipped images or a normalised depth buffer. <em>Verify</em>
+before using them.</li>
+</ul>
+<h3 id="isaac-lab-and-omniverse-replicator">Isaac Lab and Omniverse Replicator <a class="header-anchor" href="#isaac-lab-and-omniverse-replicator">#</a></h3>
+<p>Convention: <code>&quot;opencv&quot;</code> with <code>quat_w_ros</code>, or <code>&quot;opengl&quot;</code> with <code>quat_w_opengl</code>. Not <code>quat_w_world</code>.</p>
+<pre><code class="language-python">import isaaclab.sim as sim_utils
+from isaaclab.sensors import CameraCfg            # older releases: omni.isaac.lab.sensors
+
+camera_cfg = CameraCfg(
+    prim_path=&quot;{ENV_REGEX_NS}/front_cam&quot;,
+    width=640, height=360,
+    data_types=[&quot;rgb&quot;, &quot;distance_to_image_plane&quot;, &quot;instance_id_segmentation_fast&quot;],
+    colorize_instance_id_segmentation=False,      # integer ids, not colours
+    spawn=sim_utils.PinholeCameraCfg(focal_length=24.0, horizontal_aperture=20.955),
+)
+
+# after a simulation step, for environment index e:
+out = camera.data.output
+rgb = out[&quot;rgb&quot;][e, ..., :3].cpu().numpy()                          # (H, W, 3) uint8
+depth = out[&quot;distance_to_image_plane&quot;][e, ..., 0].cpu().numpy()     # (H, W) float32 metres, planar; inf = no hit
+seg = out[&quot;instance_id_segmentation_fast&quot;][e, ..., 0].cpu().numpy() # (H, W) integer ids of this render
+K = camera.data.intrinsic_matrices[e].cpu().numpy()                 # (3, 3) pixels
+pos = camera.data.pos_w[e].cpu().numpy()                            # (3,) metres
+quat = camera.data.quat_w_ros[e].cpu().numpy()                      # (4,) as (w, x, y, z), OpenCV axes
+
+def quat_to_matrix(q):
+    w, x, y, z = q
+    return np.array([[1 - 2 * (y * y + z * z), 2 * (x * y - w * z), 2 * (x * z + w * y)],
+                     [2 * (x * y + w * z), 1 - 2 * (x * x + z * z), 2 * (y * z - w * x)],
+                     [2 * (x * z - w * y), 2 * (y * z + w * x), 1 - 2 * (x * x + y * y)]])
+
+c2w = np.eye(4)
+c2w[:3, :3] = quat_to_matrix(quat)
+c2w[:3, 3] = pos
+focal = float(K[0, 0])
+</code></pre>
+<p>Notes:</p>
+<ul>
+<li>Use <code>distance_to_image_plane</code>. <code>distance_to_camera</code> is ray distance; convert it with the formula above or do not
+use it.</li>
+<li>The segmentation ids are not stable names. The mapping from id to prim path is in the camera's info dictionary
+(<code>camera.data.info</code>, entry <code>&quot;idToLabels&quot;</code> of the segmentation data type). <em>Verify</em> its exact structure by printing
+it: it differs between <code>Camera</code> and <code>TiledCamera</code> and between releases. Build the RobotDLSS ids from the prim
+paths: everything under the robot prim is <code>1</code>, each object prim gets its own id from 10, the rest is <code>0</code>.
+Rebuild the mapping whenever the id table changes.</li>
+<li>Check <code>K</code>: <code>K[0, 0]</code> and <code>K[1, 1]</code> must agree and <code>K[0, 2]</code>, <code>K[1, 2]</code> must be the image centre. Otherwise
+resample.</li>
+<li>Isaac Lab works in metres. For a stage with another unit (<code>metersPerUnit</code> not 1), scale depth and translations.</li>
+<li>Replicator annotators directly: use <code>distance_to_image_plane</code> and <code>instance_id_segmentation</code>, and take the pose
+from the <code>camera_params</code> annotator. USD matrices use the row-vector layout and the USD camera looks along -z with
++y up: transpose the matrix, invert it if it is world-to-camera (<code>cameraViewTransform</code>), and use <code>&quot;opengl&quot;</code>.
+<em>Verify</em> with the projection test.</li>
+</ul>
+<h3 id="maniskill-and-sapien">ManiSkill and SAPIEN <a class="header-anchor" href="#maniskill-and-sapien">#</a></h3>
+<p>Convention: <code>&quot;opengl&quot;</code> with <code>cam2world_gl</code>.</p>
+<pre><code class="language-python">import gymnasium as gym
+import mani_skill.envs
+
+env = gym.make(&quot;PickCube-v1&quot;, obs_mode=&quot;rgb+depth+segmentation&quot;, num_envs=1)
+obs, _ = env.reset(seed=0)
+
+cam = obs[&quot;sensor_data&quot;][&quot;base_camera&quot;]
+par = obs[&quot;sensor_param&quot;][&quot;base_camera&quot;]
+rgb = cam[&quot;rgb&quot;][0].cpu().numpy()                          # (H, W, 3) uint8
+depth = cam[&quot;depth&quot;][0, ..., 0].cpu().numpy() / 1000.0     # int16 millimetres -&gt; metres; 0 = no hit
+seg = cam[&quot;segmentation&quot;][0, ..., 0].cpu().numpy()         # (H, W) int16: one id per actor / link
+c2w = par[&quot;cam2world_gl&quot;][0].cpu().numpy()                 # (4, 4) camera-to-world, OpenGL axes
+K = par[&quot;intrinsic_cv&quot;][0].cpu().numpy()                   # (3, 3) pixels
+focal = float(K[0, 0])
+
+# segmentation ids -&gt; RobotDLSS ids
+id_map = env.unwrapped.segmentation_id_map                 # {segmentation id: Actor or Link}; 0 is the background
+lut = np.zeros(int(max(id_map)) + 1, np.uint8)             # default 0: modelled background
+for seg_id, obj in id_map.items():
+    lut[seg_id] = my_id_for(obj)                           # yours: robot links -&gt; 1, objects -&gt; 10.., ground / table -&gt; 0
+ids = lut[seg]
+</code></pre>
+<p>Notes:</p>
+<ul>
+<li><code>depth</code> is int16 millimetres along the optical axis in the default observation mode. Dividing by 1000 is the step
+most often forgotten. <em>Verify</em> the dtype in your version.</li>
+<li><code>extrinsic_cv</code> is world-to-camera with OpenCV axes, <code>(3, 4)</code>. If you prefer it: append the row <code>[0, 0, 0, 1]</code>,
+invert, and use <code>&quot;opencv&quot;</code>. Do not mix it with <code>cam2world_gl</code>.</li>
+<li>Decide robot versus object from the objects in <code>segmentation_id_map</code> (<code>obj.name</code>, and whether it is a link of the
+robot articulation). <em>Verify</em> by printing the map once.</li>
+<li>SAPIEN directly: <code>camera.get_picture(&quot;Position&quot;)</code> returns camera-space points with OpenGL axes, so
+<code>depth = -position[..., 2]</code>; <code>camera.get_picture(&quot;Segmentation&quot;)</code> holds the per-actor id in channel 1;
+<code>camera.get_model_matrix()</code> is camera-to-world with OpenGL axes. <em>Verify</em> each with the projection test.</li>
+</ul>
+<h2 id="symptoms-and-causes">Symptoms and causes <a class="header-anchor" href="#symptoms-and-causes">#</a></h2>
+<div class="table-wrap"><table>
+<thead>
+<tr>
+<th>symptom</th>
+<th>likely cause</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>check</code> prints <code>depth range ... does not look like metres</code></td>
+<td>depth in millimetres, or a raw depth buffer in <code>0..1</code></td>
+</tr>
+<tr>
+<td>output geometry is right at the image centre and warped near the borders</td>
+<td>ray distance instead of planar depth</td>
+</tr>
+<tr>
+<td>an object has the wrong colour or the look of another object</td>
+<td>its id differs between <code>ids</code> and the references, or two objects share an id</td>
+</tr>
+<tr>
+<td>an object is plausible but generic</td>
+<td>no reference shows it; add a close-up with its id</td>
+</tr>
+<tr>
+<td>the robot looks like the simulator's robot or like plastic</td>
+<td>no reference with robot pixels labelled 1</td>
+</tr>
+<tr>
+<td>large regions are repainted and ignore the simulated colours</td>
+<td>those pixels have invalid depth and id 255 and are in-filled; check <code>infill_share</code> in <code>render_info.json</code>, fix depth and ids, or pass <code>--no-infill</code></td>
+</tr>
+<tr>
+<td>the background stays grey or looks smeared</td>
+<td>in-fill pixels, but no reference shows that background</td>
+</tr>
+<tr>
+<td>cameras of one episode disagree about colours</td>
+<td>wrong axis convention or poses in different world frames; run the projection test</td>
+</tr>
+<tr>
+<td>the picture is upside down or mirrored</td>
+<td>image flipped by the simulator's render wrapper</td>
+</tr>
+<tr>
+<td>frames are in the wrong order</td>
+<td>frame file names not zero-padded</td>
+</tr>
+<tr>
+<td><code>check</code> prints <code>ids [...] are reserved</code></td>
+<td>ids 2..9 used for objects; start objects at 10</td>
+</tr>
+<tr>
+<td>colours shift along the video</td>
+<td>too few references, or a long clip; see <a href="../tips/#long-clips">tips.md</a></td>
+</tr>
+<tr>
+<td>the output is 448 x 256 although the input is 1280 x 720</td>
+<td>expected; set <code>short_side</code> for a larger output</td>
+</tr>
+</tbody>
+</table></div>
+<h2 id="related-pages">Related pages <a class="header-anchor" href="#related-pages">#</a></h2>
+<ul>
+<li>Reference photos and <code>refs.json</code>: <a href="../references/">references.md</a></li>
+<li>Validation command: <a href="../cli/#robotdlss-check">cli.md</a></li>
+<li><code>View</code>, <code>save_clip</code>, <code>load_clip</code>: <a href="../python-api/">python-api.md</a></li>
+</ul>
+
+    </div>
+    <nav class="docs-pager" aria-label="Previous and next page">
+<a class="prev" href="../quickstart/"><span>Previous</span>Quickstart</a><a class="next" href="../references/"><span>Next</span>Reference photos</a>    </nav>
+  </article>
+
+  <aside class="docs-toc" aria-label="On this page">
+    <p>On this page</p>
+    <ul>
+      <li><a href="#what-each-camera-provides">What each camera provides</a>
+      </li>
+      <li><a href="#the-clip-folder">The clip folder</a>
+      </li>
+      <li><a href="#instance-ids">Instance ids</a>
+        <ul><li><a href="#in-fill">In-fill</a></li></ul>
+      </li>
+      <li><a href="#cameras">Cameras</a>
+        <ul><li><a href="#without-camera-poses">Without camera poses</a></li><li><a href="#verify-the-camera">Verify the camera</a></li></ul>
+      </li>
+      <li><a href="#output-size">Output size</a>
+      </li>
+      <li><a href="#export-recipes">Export recipes</a>
+        <ul><li><a href="#mujoco">MuJoCo</a></li><li><a href="#isaac-lab-and-omniverse-replicator">Isaac Lab and Omniverse Replicator</a></li><li><a href="#maniskill-and-sapien">ManiSkill and SAPIEN</a></li></ul>
+      </li>
+      <li><a href="#symptoms-and-causes">Symptoms and causes</a>
+      </li>
+      <li><a href="#related-pages">Related pages</a>
+      </li>
+    </ul>
+  </aside>
+</div>
+</main>
+<footer class="foot">
+  <div class="foot-in">
+    <p class="foot-links">
+      <a href="../../docs/">Docs</a>
+      <a href="https://github.com/allenai/RobotDLSS" rel="noopener">Code</a>
+      <a href="https://huggingface.co/allenai/RobotDLSS" rel="noopener">Model</a>
+      <a href="https://huggingface.co/datasets/allenai/RobotDLSS-MolmoSpaces" rel="noopener">Data</a>
+      <a href="../../llms.txt">llms.txt</a>
+    </p>
+    <p>DLSS is a trademark of NVIDIA Corporation. This project is not affiliated with or endorsed by NVIDIA.</p>
+  </div>
+</footer>
+<script src="../../static/js/site.js?v=f3ce6ebd" defer></script>
+<script>
+  /* the docs menu is a <details>: open on wide screens, collapsed on phones */
+  (function () { var d = document.querySelector('.docs-menu'); if (d && window.matchMedia('(max-width: 900px)').matches) d.removeAttribute('open'); })();
+</script>
+</body>
+</html>

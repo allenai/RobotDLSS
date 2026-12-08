@@ -1,0 +1,479 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>RobotDLSS: Sim-to-Real Rendering from Reference Images</title>
+<meta name="description" content="RobotDLSS renders simulated robot videos into photorealistic, pixel-aligned frames, grounded in a few reference photos of the target scene and objects.">
+<meta name="color-scheme" content="light dark">
+<link rel="icon" href="static/img/favicon.ico?v=804000a5" sizes="48x48">
+<link rel="icon" href="static/img/favicon.svg?v=491abe92" type="image/svg+xml">
+<link rel="apple-touch-icon" href="static/img/apple-touch-icon.png?v=ebcd37d4">
+<script>try{var t=localStorage.getItem('rd-theme');if(t==='light'||t==='dark')document.documentElement.dataset.theme=t}catch(e){}</script>
+<link rel="stylesheet" href="static/css/site.css?v=fc82b238">
+<link rel="preload" as="image" href="media/hero_reel.jpg?v=14dfad9c">
+</head>
+<body class="is-home">
+<a class="skip" href="#main">Skip to content</a>
+<header class="nav">
+  <div class="nav-in">
+    <a class="brand" href="./" aria-label="RobotDLSS home">
+      <img class="brand-mark" src="static/img/logo_mark.svg?v=491abe92" width="26" height="26" alt="">
+      <span>Robot<span class="brand-dlss">DLSS</span></span>
+    </a>
+    <nav aria-label="Main">
+      <a class="nav-opt" href="#how" data-spy>How it works</a>
+      <a class="nav-opt" href="#showcase" data-spy>Showcase</a>
+      <a class="nav-opt" href="#control" data-spy>Appearance control</a>
+      <a class="nav-opt" href="#applications" data-spy>Applications</a>
+      <a class="nav-opt" href="#limitations" data-spy>Limitations</a>
+      <a class="nav-cta" href="#use" data-spy>Get started</a>
+    </nav>
+    <button type="button" class="theme" data-theme-toggle aria-label="Switch theme">
+      <svg class="i-sun" viewBox="0 0 24 24" width="18" height="18" aria-hidden="true"><circle cx="12" cy="12" r="4.2" fill="none" stroke="currentColor" stroke-width="1.8"/><path d="M12 2.5v2.5M12 19v2.5M2.5 12H5M19 12h2.5M5.3 5.3l1.8 1.8M16.9 16.9l1.8 1.8M5.3 18.7l1.8-1.8M16.9 7.1l1.8-1.8" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/></svg>
+      <svg class="i-moon" viewBox="0 0 24 24" width="18" height="18" aria-hidden="true"><path d="M20 14.2A8 8 0 0 1 9.8 4a8 8 0 1 0 10.2 10.2z" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"/></svg>
+    </button>
+  </div>
+</header>
+<main id="main">
+<section class="hero">
+  <div class="wrap">
+    <h1>RobotDLSS</h1>
+    <p class="hero-sub">Sim-to-Real Rendering from Reference Images</p>
+    <p class="hero-tag">Give it a simulated robot video and a few photos of your real scene. RobotDLSS renders photorealistic video in which every pixel stays where the simulator put it.</p>
+
+    <p class="authors">
+      <span class="author"><a href="https://mlzxy.github.io/" target="_blank" rel="noopener">Xinyu Zhang</a><sup>1</sup></span>
+      <span class="author"><a href="https://www.utn.de/person/tobias-juelg/" target="_blank" rel="noopener">Tobias Jülg</a><sup>2</sup></span>
+      <span class="author"><a href="https://www.namanshah.net/" target="_blank" rel="noopener">Naman Shah</a><sup>1</sup></span>
+      <span class="author"><a href="https://maxargus.com/" target="_blank" rel="noopener">Max Argus</a><sup>1</sup></span>
+      <span class="author"><a href="https://jasonlee328.github.io/" target="_blank" rel="noopener">Jason Lee</a><sup>3</sup></span>
+      <span class="author"><a href="https://www.winsonhan.com/" target="_blank" rel="noopener">Winson Han</a><sup>1</sup></span>
+      <span class="author"><a href="https://sumeetbatra.github.io/" target="_blank" rel="noopener">Sumeet Batra</a><sup>1</sup></span>
+      <span class="author"><a href="https://rohun-tripathi.github.io/" target="_blank" rel="noopener">Rohun Tripathi</a><sup>1</sup></span>
+      <span class="author"><a href="https://jiafei1224.github.io/" target="_blank" rel="noopener">Jiafei Duan</a><sup>4</sup></span>
+      <span class="author"><a href="https://homes.cs.washington.edu/~fox/" target="_blank" rel="noopener">Dieter Fox</a><sup>1</sup></span>
+    </p>
+    <ul class="affils" aria-label="Affiliations">
+      <li><sup>1</sup><img src="static/img/logos/ai2.svg?v=bfccee32" alt="" class="affil-logo is-wordmark" height="22" loading="eager" decoding="async"><span>Allen Institute for AI</span></li>
+      <li><sup>2</sup><img src="static/img/logos/utn.png?v=0c755d20" alt="" class="affil-logo is-wordmark" height="22" loading="eager" decoding="async"><span>University of Technology Nuremberg</span></li>
+      <li><sup>3</sup><img src="static/img/logos/stanford_s.svg?v=ed531b32" alt="" class="affil-logo is-emblem" height="22" loading="eager" decoding="async"><span>Stanford University</span></li>
+      <li><sup>4</sup><img src="static/img/logos/nus.svg?v=b517910f" alt="" class="affil-logo is-emblem" height="22" loading="eager" decoding="async"><span>National University of Singapore</span></li>
+    </ul>
+
+    <div class="actions">
+      <a class="btn is-primary" href="#use">Get started <svg viewBox="0 0 20 20" width="16" height="16" aria-hidden="true"><path d="M4 10h11M11 5.5l4.5 4.5-4.5 4.5" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"/></svg>
+</a>
+      <span class="btn is-disabled" role="link" aria-disabled="true" title="The arXiv version is not out yet"><svg viewBox="0 0 20 20" width="17" height="17" aria-hidden="true"><path d="M5 2.5h6.5L15.5 6.5V17a.5.5 0 0 1-.5.5H5a.5.5 0 0 1-.5-.5V3a.5.5 0 0 1 .5-.5z" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linejoin="round"/><path d="M11.5 2.5v4h4M7.5 10.5h5M7.5 13.5h5" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/></svg>
+ Paper (soon)</span>
+      <a class="btn" href="https://github.com/allenai/RobotDLSS" rel="noopener"><svg viewBox="0 0 20 20" width="17" height="17" aria-hidden="true"><path d="M7 6l-4 4 4 4M13 6l4 4-4 4M11.3 4.5l-2.6 11" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/></svg>
+ Code</a>
+      <a class="btn" href="https://huggingface.co/allenai/RobotDLSS" rel="noopener"><svg viewBox="0 0 20 20" width="17" height="17" aria-hidden="true"><path d="M10 2.5l6.5 3.75v7.5L10 17.5l-6.5-3.75v-7.5z M3.5 6.25L10 10l6.5-3.75M10 10v7.5" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linejoin="round"/></svg>
+ Model</a>
+      <a class="btn" href="https://huggingface.co/datasets/allenai/RobotDLSS-MolmoSpaces" rel="noopener"><svg viewBox="0 0 20 20" width="17" height="17" aria-hidden="true"><ellipse cx="10" cy="5" rx="6" ry="2.5" fill="none" stroke="currentColor" stroke-width="1.5"/><path d="M4 5v10c0 1.4 2.7 2.5 6 2.5s6-1.1 6-2.5V5M4 10c0 1.4 2.7 2.5 6 2.5s6-1.1 6-2.5" fill="none" stroke="currentColor" stroke-width="1.5"/></svg>
+ Dataset</a>
+    </div>
+  </div>
+
+  <div class="wrap wide hero-media">
+    <figure class="rd rd-bare" data-rd id="viewer-hero" style="--rd-ar: 1.7778">
+  <div class="rd-frame">
+    <div class="rd-stage">
+      <noscript><img class="rd-noscript" src="media/hero_reel.jpg?v=14dfad9c" alt="Twelve short cases, simulator input (left panel) and RobotDLSS (right panel) (all panels side by side; the interactive comparison needs JavaScript)" loading="lazy"></noscript>
+    </div>
+    <div class="rd-states" hidden></div>
+    <div class="rd-refs" hidden></div>
+  </div>
+  <figcaption class="rd-cap" hidden><span class="rd-desc">Twelve short cases, simulator input (left panel) and RobotDLSS (right panel)</span> <small class="rd-credit">Source: see segments[].credit · see segments[].credit</small></figcaption>
+  <script type="application/json">{"id":"hero","variants":[{"name":"hero_reel","label":"hero_reel","src":"media/hero_reel.mp4?v=14dfad9c","poster":"media/hero_reel.jpg?v=14dfad9c","w":2240,"h":630,"fps":25.0,"frames":1200,"panels":{"sim":{"l":"Simulator input","x":0,"y":0,"w":1120,"h":630,"c":[0,0,1120,630]},"ours":{"l":"RobotDLSS","x":1120,"y":0,"w":1120,"h":630,"c":[0,0,1120,630]}},"desc":"Twelve short cases, simulator input (left panel) and RobotDLSS (right panel)","credit":"see segments[].credit · see segments[].credit","states":[{"label":"","views":[["sim","ours"]]}],"layout":"row","segments":[{"label":"Franka FR3 · front camera","left":"Simulator input","t0":0.0,"t1":4.0},{"label":"Unitree G1 humanoid · head camera","left":"Simulator input","t0":4.0,"t1":8.0},{"label":"Two Franka FR3 arms · head camera","left":"Simulator input","t0":8.0,"t1":12.0},{"label":"Allegro hand","left":"Simulator input","t0":12.0,"t1":16.0},{"label":"Reconstructed DROID kitchen · free camera","left":"Mesh render","t0":16.0,"t1":20.0},{"label":"ALOHA · soft rope","left":"Simulator input","t0":20.0,"t1":24.0},{"label":"Franka FR3 · wrist camera","left":"Simulator input","t0":24.0,"t1":28.0},{"label":"Inspire hand","left":"Simulator input","t0":28.0,"t1":32.0},{"label":"MolmoSpaces · generated references","left":"Simulator input","t0":32.0,"t1":36.0},{"label":"Reconstructed Mobile ALOHA scene · free camera","left":"Mesh render","t0":36.0,"t1":40.0},{"label":"Two Franka FR3 arms · wrist camera","left":"Simulator input","t0":40.0,"t1":44.0},{"label":"Franka FR3 · side camera","left":"Simulator input","t0":44.0,"t1":48.0}],"ar":1.7778,"thumb":"media/thumbs/hero__hero_reel.jpg?v=14dfad9c"}],"refsOpen":false,"wipe":true,"refs":false}</script>
+</figure>
+    <p class="hero-hint">Left of the line: the simulator. Right: RobotDLSS. Drag the line to compare.</p>
+  </div>
+</section>
+
+<section class="sec band" id="how">
+  <div class="wrap">
+    <header class="sec-head">
+      <p class="eyebrow">How it works</p>
+      <h2>Geometry from the simulator, appearance from your photos</h2>
+      <p class="lead">A simulator gets the geometry right and the appearance wrong. RobotDLSS keeps the first and replaces the second, in one forward step per frame.</p>
+    </header>
+    <ol class="flow">
+      <li>
+        <span class="flow-n">1</span>
+        <h3>Simulated video</h3>
+        <p>RGB frames from any simulator and any number of cameras. Depth, instance masks and camera poses are optional and help when present.</p>
+      </li>
+      <li>
+        <span class="flow-n">2</span>
+        <h3>A few reference photos</h3>
+        <p>One or two views of the real workspace and a close-up of each object, up to eight photos. No 3D scan and no training for the scene.</p>
+      </li>
+      <li>
+        <span class="flow-n">3</span>
+        <h3>Photorealistic, pixel-aligned video</h3>
+        <p>Every frame looks like the photos while every pixel stays where the simulator put it, so the actions and labels of the simulation stay valid.</p>
+      </li>
+    </ol>
+    <figure class="paper-fig">
+      <img src="static/img/method.webp?v=4592434d" width="2200" height="790" loading="lazy" decoding="async"
+           alt="Method diagram. Simulated input frames and reference photos are turned into tokens. N backbone blocks attend within each view, across views, and cross-attend to the reference tokens. The resulting features condition a FLUX.2 head through token-wise AdaLN, which outputs the rendered frames; earlier outputs are fed back as anchor tokens.">
+      <figcaption>A transformer backbone reads the references for every patch of the simulated frames and conditions a one-step diffusion head. Dotted inputs are optional.</figcaption>
+    </figure>
+  </div>
+</section>
+
+<section class="sec" id="showcase">
+  <div class="wrap">
+    <header class="sec-head">
+      <p class="eyebrow">Showcase</p>
+      <h2>One model for every robot and every camera</h2>
+      <p class="lead">The same weights render humanoids, dexterous hands, bimanual arms and soft objects, seen from head, wrist and external cameras. The cameras of a rig render together and agree with each other.</p>
+    </header>
+  </div>
+  <div class="wrap wide">
+    <figure class="rd" data-rd id="viewer-showcase" style="--rd-ar: 2.625">
+  <div class="rd-rail" role="group" aria-label="Choose a clip">
+    <button type="button" class="rd-tab" data-i="0" aria-pressed="true">
+      <img src="media/thumbs/showcase__duobench.jpg?v=31f4c974" alt="" width="64" height="40" loading="lazy" decoding="async">
+      <span>Bimanual FR3</span>
+    </button>
+    <button type="button" class="rd-tab" data-i="1" aria-pressed="false">
+      <img src="media/thumbs/showcase__g1.jpg?v=c282a20c" alt="" width="64" height="40" loading="lazy" decoding="async">
+      <span>Unitree G1 humanoid</span>
+    </button>
+    <button type="button" class="rd-tab" data-i="2" aria-pressed="false">
+      <img src="media/thumbs/showcase__lab.jpg?v=860866c6" alt="" width="64" height="40" loading="lazy" decoding="async">
+      <span>FR3 tabletop</span>
+    </button>
+    <button type="button" class="rd-tab" data-i="3" aria-pressed="false">
+      <img src="media/thumbs/showcase__allegro.jpg?v=2f28b853" alt="" width="64" height="40" loading="lazy" decoding="async">
+      <span>Allegro hand</span>
+    </button>
+    <button type="button" class="rd-tab" data-i="4" aria-pressed="false">
+      <img src="media/thumbs/showcase__aloha_rope.jpg?v=cd8cd464" alt="" width="64" height="40" loading="lazy" decoding="async">
+      <span>ALOHA, soft rope</span>
+    </button>
+    <button type="button" class="rd-tab" data-i="5" aria-pressed="false">
+      <img src="media/thumbs/showcase__inspire.jpg?v=e9bb058f" alt="" width="64" height="40" loading="lazy" decoding="async">
+      <span>Inspire hand</span>
+    </button>
+  </div>
+  <div class="rd-frame">
+    <div class="rd-stage">
+      <noscript><img class="rd-noscript" src="media/duobench.jpg?v=31f4c974" alt="Two Franka FR3 arms pour marbles between cups, head and both wrist cameras (all panels side by side; the interactive comparison needs JavaScript)" loading="lazy"></noscript>
+    </div>
+    <div class="rd-states" hidden></div>
+    <div class="rd-refs" hidden></div>
+  </div>
+  <figcaption class="rd-cap"><span class="rd-desc">Two Franka FR3 arms pour marbles between cups, head and both wrist cameras</span> <small class="rd-credit">Source: DuoBench · Apache-2.0</small></figcaption>
+  <script type="application/json">{"id":"showcase","variants":[{"name":"duobench","label":"Bimanual FR3","src":"media/duobench.mp4?v=31f4c974","poster":"media/duobench.jpg?v=31f4c974","w":3360,"h":1280,"fps":15.0,"frames":265,"panels":{"sim_head":{"l":"Simulator","x":0,"y":0,"w":1120,"h":640,"c":[0,0,1120,640]},"ours_head":{"l":"RobotDLSS","x":0,"y":640,"w":1120,"h":640,"c":[0,0,1120,640]},"sim_left_wrist":{"l":"Simulator","x":1120,"y":0,"w":1120,"h":640,"c":[0,0,1120,640]},"ours_left_wrist":{"l":"RobotDLSS","x":1120,"y":640,"w":1120,"h":640,"c":[0,0,1120,640]},"sim_right_wrist":{"l":"Simulator","x":2240,"y":0,"w":1120,"h":640,"c":[0,0,1120,640]},"ours_right_wrist":{"l":"RobotDLSS","x":2240,"y":640,"w":1120,"h":640,"c":[0,0,1120,640]}},"desc":"Two Franka FR3 arms pour marbles between cups, head and both wrist cameras","credit":"DuoBench · Apache-2.0","states":[{"label":"","views":[["sim_head","ours_head"],["sim_left_wrist","ours_left_wrist"],["sim_right_wrist","ours_right_wrist"]]}],"layout":"feature","tags":["Head camera","Left wrist camera","Right wrist camera"],"ar":2.625,"thumb":"media/thumbs/showcase__duobench.jpg?v=31f4c974","refs":{"dir":"media/duobench__refs/","ver":"31f4c974","sets":[{"panels":["ours_head"],"title":"","refs":[{"f":"ref_00.jpg","w":768,"h":439,"kind":"scene overview","shows":"head camera"},{"f":"ref_01.jpg","w":768,"h":439,"kind":"scene overview","shows":"head camera"},{"f":"ref_02.jpg","w":768,"h":352,"kind":"robot"},{"f":"ref_03.jpg","w":768,"h":439,"kind":"scene overview","shows":"left wrist camera"},{"f":"ref_04.jpg","w":768,"h":439,"kind":"scene overview","shows":"right wrist camera"},{"f":"ref_05.jpg","w":768,"h":439,"kind":"scene overview","shows":"head camera"}],"removed":[]},{"panels":["ours_left_wrist"],"title":"","refs":[{"f":"ref_00.jpg","w":768,"h":439,"kind":"scene overview","shows":"head camera"},{"f":"ref_01.jpg","w":768,"h":439,"kind":"scene overview","shows":"head camera"},{"f":"ref_02.jpg","w":768,"h":352,"kind":"robot"},{"f":"ref_03.jpg","w":768,"h":439,"kind":"scene overview","shows":"left wrist camera"},{"f":"ref_04.jpg","w":768,"h":439,"kind":"scene overview","shows":"right wrist camera"},{"f":"ref_05.jpg","w":768,"h":439,"kind":"scene overview","shows":"head camera"}],"removed":[]},{"panels":["ours_right_wrist"],"title":"","refs":[{"f":"ref_00.jpg","w":768,"h":439,"kind":"scene overview","shows":"head camera"},{"f":"ref_01.jpg","w":768,"h":439,"kind":"scene overview","shows":"head camera"},{"f":"ref_02.jpg","w":768,"h":352,"kind":"robot"},{"f":"ref_03.jpg","w":768,"h":439,"kind":"scene overview","shows":"left wrist camera"},{"f":"ref_04.jpg","w":768,"h":439,"kind":"scene overview","shows":"right wrist camera"},{"f":"ref_05.jpg","w":768,"h":439,"kind":"scene overview","shows":"head camera"}],"removed":[]}]}},{"name":"g1","label":"Unitree G1 humanoid","src":"media/g1.mp4?v=c282a20c","poster":"media/g1.jpg?v=c282a20c","w":1696,"h":630,"fps":15.0,"frames":281,"panels":{"sim":{"l":"Simulator","x":0,"y":0,"w":848,"h":630,"c":[0,0,848,630]},"ours":{"l":"RobotDLSS","x":848,"y":0,"w":848,"h":630,"c":[0,0,848,630]}},"desc":"Unitree G1 humanoid with Dex3 hands puts bread into a toaster, head camera","credit":"Unitree ToastedBread dataset · Apache-2.0","states":[{"label":"","views":[["sim","ours"]]}],"layout":"row","tags":["Head camera"],"ar":1.346,"thumb":"media/thumbs/showcase__g1.jpg?v=c282a20c","refs":{"dir":"media/g1__refs/","ver":"c282a20c","sets":[{"panels":["ours"],"title":"","refs":[{"f":"ref_00.jpg","w":640,"h":480,"kind":"scene overview"},{"f":"ref_01.jpg","w":640,"h":480,"kind":"scene overview"},{"f":"ref_02.jpg","w":640,"h":480,"kind":"scene overview"},{"f":"ref_03.jpg","w":513,"h":345,"kind":"robot"},{"f":"ref_04.jpg","w":204,"h":204,"kind":"object close-up"},{"f":"ref_05.jpg","w":138,"h":134,"kind":"object close-up"},{"f":"ref_06.jpg","w":123,"h":119,"kind":"object close-up"},{"f":"ref_07.jpg","w":397,"h":768,"kind":"robot"}],"removed":[]}]}},{"name":"lab","label":"FR3 tabletop","src":"media/lab.mp4?v=860866c6","poster":"media/lab.jpg?v=860866c6","w":2134,"h":1240,"fps":25.0,"frames":718,"panels":{"sim_front":{"l":"Simulator","x":0,"y":0,"w":1012,"h":564,"c":[0,0,1012,564]},"ours_front":{"l":"RobotDLSS","x":0,"y":620,"w":1012,"h":564,"c":[0,0,1012,564]},"sim_side":{"l":"Simulator","x":1012,"y":0,"w":1122,"h":620,"c":[0,0,1122,620]},"ours_side":{"l":"RobotDLSS","x":1012,"y":620,"w":1122,"h":620,"c":[0,0,1122,620]}},"desc":"Franka FR3 long tabletop episode in our lab, front and side cameras","credit":"Our own recording (Franka FR3 tabletop)","states":[{"label":"","views":[["sim_front","ours_front"],["sim_side","ours_side"]]}],"layout":"row","tags":["Front camera","Side camera"],"ar":3.604,"thumb":"media/thumbs/showcase__lab.jpg?v=860866c6","refs":{"dir":"media/lab__refs/","ver":"860866c6","sets":[{"panels":["ours_front"],"title":"","refs":[{"f":"ref_00.jpg","w":768,"h":439,"kind":"scene overview","shows":"empty table, front camera"},{"f":"ref_01.jpg","w":768,"h":439,"kind":"scene overview","shows":"empty table, side camera"},{"f":"ref_02.jpg","w":578,"h":768,"kind":"object close-up","shows":"apple"},{"f":"ref_03.jpg","w":578,"h":768,"kind":"object close-up","shows":"bowl"},{"f":"ref_04.jpg","w":578,"h":768,"kind":"object close-up","shows":"protein drink box"},{"f":"ref_05.jpg","w":578,"h":768,"kind":"object close-up","shows":"soup can"},{"f":"ref_06.jpg","w":578,"h":768,"kind":"object close-up","shows":"book"},{"f":"ref_07.jpg","w":578,"h":768,"kind":"object close-up","shows":"banana"}],"removed":[]},{"panels":["ours_side"],"title":"","refs":[{"f":"ref_01.jpg","w":768,"h":439,"kind":"scene overview","shows":"empty table, side camera"},{"f":"ref_00.jpg","w":768,"h":439,"kind":"scene overview","shows":"empty table, front camera"},{"f":"ref_02.jpg","w":578,"h":768,"kind":"object close-up","shows":"apple"},{"f":"ref_03.jpg","w":578,"h":768,"kind":"object close-up","shows":"bowl"},{"f":"ref_04.jpg","w":578,"h":768,"kind":"object close-up","shows":"protein drink box"},{"f":"ref_05.jpg","w":578,"h":768,"kind":"object close-up","shows":"soup can"},{"f":"ref_06.jpg","w":578,"h":768,"kind":"object close-up","shows":"book"},{"f":"ref_07.jpg","w":578,"h":768,"kind":"object close-up","shows":"banana"}],"removed":[]}]}},{"name":"allegro","label":"Allegro hand","src":"media/allegro.mp4?v=2f28b853","poster":"media/allegro.jpg?v=2f28b853","w":1696,"h":630,"fps":10.0,"frames":140,"panels":{"sim":{"l":"Simulator","x":0,"y":0,"w":848,"h":630,"c":[0,0,848,630]},"ours":{"l":"RobotDLSS","x":848,"y":0,"w":848,"h":630,"c":[0,0,848,630]}},"desc":"xArm6 + Allegro hand grasps a ramen cup","credit":"HRDexDB · CC BY-NC 4.0","states":[{"label":"","views":[["sim","ours"]]}],"layout":"row","ar":1.346,"thumb":"media/thumbs/showcase__allegro.jpg?v=2f28b853","refs":{"dir":"media/allegro__refs/","ver":"2f28b853","sets":[{"panels":["ours"],"title":"","refs":[{"f":"ref_00.jpg","w":672,"h":512,"kind":"scene overview"},{"f":"ref_01.jpg","w":672,"h":512,"kind":"scene overview"},{"f":"ref_03.jpg","w":320,"h":320,"kind":"robot"},{"f":"ref_04.jpg","w":320,"h":320,"kind":"object close-up","shows":"ramen cup"},{"f":"ref_05.jpg","w":320,"h":320,"kind":"object close-up","shows":"ramen cup"}],"removed":[]}]}},{"name":"aloha_rope","label":"ALOHA, soft rope","src":"media/aloha_rope.mp4?v=cd8cd464","poster":"media/aloha_rope.jpg?v=cd8cd464","w":2240,"h":640,"fps":15.0,"frames":212,"panels":{"sim":{"l":"Simulator","x":0,"y":0,"w":1120,"h":640,"c":[0,0,1120,640]},"ours":{"l":"RobotDLSS","x":1120,"y":0,"w":1120,"h":640,"c":[0,0,1120,640]}},"desc":"ALOHA bimanual robot winds a soft rope into a loop, overhead camera","credit":"ALOHA model from MuJoCo Menagerie; scene references from an ALOHA recording; rope reference photo by Nevit Dilmen (Wikimedia Commons) · Apache-2.0 (ALOHA / MuJoCo Menagerie); rope reference photo CC BY-SA 3.0","states":[{"label":"","views":[["sim","ours"]]}],"layout":"row","tags":["Overhead camera"],"ar":1.75,"thumb":"media/thumbs/showcase__aloha_rope.jpg?v=cd8cd464","refs":{"dir":"media/aloha_rope__refs/","ver":"cd8cd464","sets":[{"panels":["ours"],"title":"","refs":[{"f":"ref_00.jpg","w":640,"h":480,"kind":"scene overview","shows":"overhead camera frame"},{"f":"ref_01.jpg","w":640,"h":480,"kind":"scene overview","shows":"overhead camera frame"},{"f":"ref_02.jpg","w":640,"h":210,"kind":"robot"},{"f":"ref_03.jpg","w":768,"h":576,"kind":"object close-up","shows":"rope (photo by Nevit Dilmen, Wikimedia Commons, CC BY-SA 3.0)"}],"removed":[]}]}},{"name":"inspire","label":"Inspire hand","src":"media/inspire.mp4?v=e9bb058f","poster":"media/inspire.jpg?v=e9bb058f","w":1696,"h":630,"fps":10.0,"frames":166,"panels":{"sim":{"l":"Simulator","x":0,"y":0,"w":848,"h":630,"c":[0,0,848,630]},"ours":{"l":"RobotDLSS","x":848,"y":0,"w":848,"h":630,"c":[0,0,848,630]}},"desc":"xArm6 + Inspire hand grasps an ice-cream scoop","credit":"HRDexDB · CC BY-NC 4.0","states":[{"label":"","views":[["sim","ours"]]}],"layout":"row","ar":1.346,"thumb":"media/thumbs/showcase__inspire.jpg?v=e9bb058f","refs":{"dir":"media/inspire__refs/","ver":"e9bb058f","sets":[{"panels":["ours"],"title":"","refs":[{"f":"ref_00.jpg","w":672,"h":512,"kind":"scene overview"},{"f":"ref_01.jpg","w":672,"h":512,"kind":"scene overview"},{"f":"ref_02.jpg","w":320,"h":320,"kind":"robot"},{"f":"ref_03.jpg","w":320,"h":320,"kind":"object close-up","shows":"ice-cream scoop"}],"removed":[]}]}}],"refsOpen":false}</script>
+</figure>
+  </div>
+
+  <div class="wrap sub">
+    <header class="sec-head">
+      <h2>Free cameras in reconstructed scenes</h2>
+      <p class="lead">Scenes reconstructed from real robot recordings, replayed with a moving camera. RobotDLSS receives only the plain mesh render and the reference photos.</p>
+    </header>
+  </div>
+  <div class="wrap wide">
+    <figure class="rd" data-rd id="viewer-scenes" style="--rd-ar: 1.7862">
+  <div class="rd-rail" role="group" aria-label="Choose a clip">
+    <button type="button" class="rd-tab" data-i="0" aria-pressed="true">
+      <img src="media/thumbs/scenes__recon_droid_kitchen.jpg?v=5a88befb" alt="" width="64" height="40" loading="lazy" decoding="async">
+      <span>DROID kitchen</span>
+    </button>
+    <button type="button" class="rd-tab" data-i="1" aria-pressed="false">
+      <img src="media/thumbs/scenes__recon_aloha_stove.jpg?v=4bc2ea0d" alt="" width="64" height="40" loading="lazy" decoding="async">
+      <span>Mobile ALOHA stove</span>
+    </button>
+    <button type="button" class="rd-tab" data-i="2" aria-pressed="false">
+      <img src="media/thumbs/scenes__recon_lab.jpg?v=3673d27b" alt="" width="64" height="40" loading="lazy" decoding="async">
+      <span>Our lab table</span>
+    </button>
+  </div>
+  <div class="rd-frame">
+    <div class="rd-stage">
+      <noscript><img class="rd-noscript" src="media/recon_droid_kitchen.jpg?v=5a88befb" alt="Reconstructed real scene with a free bullet-time camera: a DROID kitchen scene (Franka Panda) (all panels side by side; the interactive comparison needs JavaScript)" loading="lazy"></noscript>
+    </div>
+    <div class="rd-states" hidden></div>
+    <div class="rd-refs" hidden></div>
+  </div>
+  <figcaption class="rd-cap"><span class="rd-desc">Reconstructed real scene with a free bullet-time camera: a DROID kitchen scene (Franka Panda)</span> <small class="rd-credit">Source: DROID · CC BY 4.0</small></figcaption>
+  <script type="application/json">{"id":"scenes","variants":[{"name":"recon_droid_kitchen","label":"DROID kitchen","src":"media/recon_droid_kitchen.mp4?v=5a88befb","poster":"media/recon_droid_kitchen.jpg?v=5a88befb","w":2272,"h":636,"fps":15.0,"frames":387,"panels":{"mesh":{"l":"Mesh render","x":0,"y":0,"w":1136,"h":636,"c":[0,0,1136,636]},"ours":{"l":"RobotDLSS","x":1136,"y":0,"w":1136,"h":636,"c":[0,0,1136,636]}},"desc":"Reconstructed real scene with a free bullet-time camera: a DROID kitchen scene (Franka Panda)","credit":"DROID · CC BY 4.0","states":[{"label":"","views":[["mesh","ours"]]}],"layout":"row","ar":1.7862,"thumb":"media/thumbs/scenes__recon_droid_kitchen.jpg?v=5a88befb","refs":{"dir":"media/recon_droid_kitchen__refs/","ver":"5a88befb","sets":[{"panels":["ours"],"title":"","refs":[{"f":"ref_00.jpg","w":768,"h":439,"kind":"scene overview"},{"f":"ref_01.jpg","w":768,"h":432,"kind":"scene overview"},{"f":"ref_02.jpg","w":561,"h":720,"kind":"robot"},{"f":"ref_03.jpg","w":88,"h":88,"kind":"object close-up","shows":"ball"},{"f":"ref_04.jpg","w":163,"h":104,"kind":"object close-up","shows":"plate"}],"removed":[]}]}},{"name":"recon_aloha_stove","label":"Mobile ALOHA stove","src":"media/recon_aloha_stove.mp4?v=4bc2ea0d","poster":"media/recon_aloha_stove.jpg?v=4bc2ea0d","w":2272,"h":636,"fps":15.0,"frames":379,"panels":{"mesh":{"l":"Mesh render","x":0,"y":0,"w":1136,"h":636,"c":[0,0,1136,636]},"ours":{"l":"RobotDLSS","x":1136,"y":0,"w":1136,"h":636,"c":[0,0,1136,636]}},"desc":"Reconstructed real scene with a free bullet-time camera: a Mobile ALOHA stove scene","credit":"Mobile ALOHA (Open X-Embodiment) · CC BY 4.0","states":[{"label":"","views":[["mesh","ours"]]}],"layout":"row","ar":1.7862,"thumb":"media/thumbs/scenes__recon_aloha_stove.jpg?v=4bc2ea0d","refs":{"dir":"media/recon_aloha_stove__refs/","ver":"4bc2ea0d","sets":[{"panels":["ours"],"title":"","refs":[{"f":"ref_00.jpg","w":639,"h":365,"kind":"scene overview"},{"f":"ref_01.jpg","w":230,"h":166,"kind":"object close-up","shows":"bowl"},{"f":"ref_02.jpg","w":151,"h":124,"kind":"object close-up","shows":"bowl lifted"},{"f":"ref_03.jpg","w":239,"h":450,"kind":"robot"},{"f":"ref_04.jpg","w":259,"h":458,"kind":"robot"},{"f":"ref_05.jpg","w":345,"h":228,"kind":"robot"}],"removed":[]}]}},{"name":"recon_lab","label":"Our lab table","src":"media/recon_lab.mp4?v=3673d27b","poster":"media/recon_lab.jpg?v=3673d27b","w":2272,"h":636,"fps":15.0,"frames":379,"panels":{"mesh":{"l":"Mesh render","x":0,"y":0,"w":1136,"h":636,"c":[0,0,1136,636]},"ours":{"l":"RobotDLSS","x":1136,"y":0,"w":1136,"h":636,"c":[0,0,1136,636]}},"desc":"Reconstructed real scene with a free bullet-time camera: our lab table (Franka FR3)","credit":"Our own recording","states":[{"label":"","views":[["mesh","ours"]]}],"layout":"row","ar":1.7862,"thumb":"media/thumbs/scenes__recon_lab.jpg?v=3673d27b","refs":{"dir":"media/recon_lab__refs/","ver":"3673d27b","sets":[{"panels":["ours"],"title":"","refs":[{"f":"ref_00.jpg","w":768,"h":439,"kind":"scene overview"},{"f":"ref_01.jpg","w":391,"h":490,"kind":"robot"},{"f":"ref_02.jpg","w":223,"h":225,"kind":"object close-up","shows":"apple"},{"f":"ref_03.jpg","w":433,"h":375,"kind":"object close-up","shows":"bowl"},{"f":"ref_04.jpg","w":518,"h":421,"kind":"object close-up","shows":"banana"},{"f":"ref_05.jpg","w":202,"h":197,"kind":"object close-up","shows":"baseball"}],"removed":[]}]}}],"refsOpen":false}</script>
+</figure>
+  </div>
+</section>
+
+<section class="sec band" id="control">
+  <div class="wrap">
+    <header class="sec-head">
+      <p class="eyebrow">Appearance control</p>
+      <h2>Change one photo, change one object</h2>
+      <p class="lead">Appearance comes from the reference photos, not from the weights. Exchange the photo of an object and only this object changes: the motion, the other objects and both camera views stay the same.</p>
+    </header>
+  </div>
+  <div class="wrap wide">
+    <figure class="rd" data-rd id="viewer-control" style="--rd-ar: 3.604">
+  <div class="rd-rail" role="group" aria-label="Choose a clip">
+    <button type="button" class="rd-tab" data-i="0" aria-pressed="true">
+      <img src="media/thumbs/control__ic_can.jpg?v=be2dafa2" alt="" width="64" height="40" loading="lazy" decoding="async">
+      <span>Exchange the can</span>
+    </button>
+    <button type="button" class="rd-tab" data-i="1" aria-pressed="false">
+      <img src="media/thumbs/control__ic_apple.jpg?v=53a0f0c9" alt="" width="64" height="40" loading="lazy" decoding="async">
+      <span>Exchange the apple</span>
+    </button>
+    <button type="button" class="rd-tab" data-i="2" aria-pressed="false">
+      <img src="media/thumbs/control__ic_both.jpg?v=3aca78ce" alt="" width="64" height="40" loading="lazy" decoding="async">
+      <span>Exchange both</span>
+    </button>
+  </div>
+  <div class="rd-frame">
+    <div class="rd-stage">
+      <noscript><img class="rd-noscript" src="media/ic_can.jpg?v=be2dafa2" alt="The same simulated episode; only the reference photo of the soup can is exchanged. (all panels side by side; the interactive comparison needs JavaScript)" loading="lazy"></noscript>
+    </div>
+    <div class="rd-states" hidden></div>
+    <div class="rd-refs" hidden></div>
+  </div>
+  <figcaption class="rd-cap"><span class="rd-desc">The same simulated episode; only the reference photo of the soup can is exchanged.</span> <small class="rd-credit">Source: Our own recording (Franka FR3 tabletop); exchanged object photos: see the credit of each reference picture</small></figcaption>
+  <script type="application/json">{"id":"control","variants":[{"name":"ic_can","label":"Exchange the can","src":"media/ic_can.mp4?v=be2dafa2","poster":"media/ic_can.jpg?v=be2dafa2","w":2244,"h":2368,"fps":25.0,"frames":325,"panels":{"orig_front":{"l":"Original photos","x":0,"y":0,"w":1012,"h":564,"c":[0,0,1012,564]},"coke_front":{"l":"Cola can","x":1012,"y":0,"w":1012,"h":564,"c":[0,0,1012,564]},"sprite_front":{"l":"Lemon-lime soda","x":0,"y":564,"w":1012,"h":564,"c":[0,0,1012,564]},"pepsi_front":{"l":"Blue cola can","x":1012,"y":564,"w":1012,"h":564,"c":[0,0,1012,564]},"orig_side":{"l":"Original photos","x":0,"y":1128,"w":1122,"h":620,"c":[0,0,1122,620]},"coke_side":{"l":"Cola can","x":1122,"y":1128,"w":1122,"h":620,"c":[0,0,1122,620]},"sprite_side":{"l":"Lemon-lime soda","x":0,"y":1748,"w":1122,"h":620,"c":[0,0,1122,620]},"pepsi_side":{"l":"Blue cola can","x":1122,"y":1748,"w":1122,"h":620,"c":[0,0,1122,620]}},"desc":"The same simulated episode; only the reference photo of the soup can is exchanged.","credit":"Our own recording (Franka FR3 tabletop); exchanged object photos: see the credit of each reference picture","states":[{"label":"Cola can","views":[["orig_front","coke_front"],["orig_side","coke_side"]],"imgs":[{"f":"ref_08.jpg","w":480,"h":768,"shows":"cola can"}]},{"label":"Lemon-lime soda","views":[["orig_front","sprite_front"],["orig_side","sprite_side"]],"imgs":[{"f":"ref_09.jpg","w":281,"h":570,"shows":"lemon-lime soda can"}]},{"label":"Blue cola can","views":[["orig_front","pepsi_front"],["orig_side","pepsi_side"]],"imgs":[{"f":"ref_10.jpg","w":290,"h":768,"shows":"blue cola can"}]}],"layout":"row","tags":["Front camera","Side camera"],"ar":3.604,"thumb":"media/thumbs/control__ic_can.jpg?v=be2dafa2","refs":{"dir":"media/ic_can__refs/","ver":"be2dafa2","sets":[{"panels":["orig_front","orig_side"],"title":"original reference photos","refs":[{"f":"ref_00.jpg","w":768,"h":439,"kind":"scene overview","shows":"empty table, front camera"},{"f":"ref_01.jpg","w":768,"h":439,"kind":"scene overview","shows":"empty table, side camera"},{"f":"ref_02.jpg","w":578,"h":768,"kind":"object close-up","shows":"apple"},{"f":"ref_03.jpg","w":578,"h":768,"kind":"object close-up","shows":"bowl"},{"f":"ref_04.jpg","w":578,"h":768,"kind":"object close-up","shows":"protein drink box"},{"f":"ref_05.jpg","w":578,"h":768,"kind":"object close-up","shows":"soup can"},{"f":"ref_06.jpg","w":578,"h":768,"kind":"object close-up","shows":"book"},{"f":"ref_07.jpg","w":578,"h":768,"kind":"object close-up","shows":"banana"}],"removed":[]},{"panels":["coke_front","coke_side"],"title":"soup can photo replaced by a cola can","refs":[{"f":"ref_00.jpg","w":768,"h":439,"kind":"scene overview","shows":"empty table, front camera"},{"f":"ref_01.jpg","w":768,"h":439,"kind":"scene overview","shows":"empty table, side camera"},{"f":"ref_02.jpg","w":578,"h":768,"kind":"object close-up","shows":"apple"},{"f":"ref_03.jpg","w":578,"h":768,"kind":"object close-up","shows":"bowl"},{"f":"ref_04.jpg","w":578,"h":768,"kind":"object close-up","shows":"protein drink box"},{"f":"ref_06.jpg","w":578,"h":768,"kind":"object close-up","shows":"book"},{"f":"ref_07.jpg","w":578,"h":768,"kind":"object close-up","shows":"banana"},{"f":"ref_08.jpg","w":480,"h":768,"kind":"object close-up","shows":"cola can","credit":"Photo: Willis Lam, \"Can of Coca Cola (26899145485)\", Wikimedia Commons, CC BY-SA 2.0","changed":true}],"removed":[{"f":"ref_05.jpg","w":578,"h":768,"kind":"object close-up","shows":"soup can"}]},{"panels":["sprite_front","sprite_side"],"title":"soup can photo replaced by a lemon-lime soda can","refs":[{"f":"ref_00.jpg","w":768,"h":439,"kind":"scene overview","shows":"empty table, front camera"},{"f":"ref_01.jpg","w":768,"h":439,"kind":"scene overview","shows":"empty table, side camera"},{"f":"ref_02.jpg","w":578,"h":768,"kind":"object close-up","shows":"apple"},{"f":"ref_03.jpg","w":578,"h":768,"kind":"object close-up","shows":"bowl"},{"f":"ref_04.jpg","w":578,"h":768,"kind":"object close-up","shows":"protein drink box"},{"f":"ref_06.jpg","w":578,"h":768,"kind":"object close-up","shows":"book"},{"f":"ref_07.jpg","w":578,"h":768,"kind":"object close-up","shows":"banana"},{"f":"ref_09.jpg","w":281,"h":570,"kind":"object close-up","shows":"lemon-lime soda can","credit":"Photo: Striker9498, Wikimedia Commons, CC BY-SA 3.0","changed":true}],"removed":[{"f":"ref_05.jpg","w":578,"h":768,"kind":"object close-up","shows":"soup can"}]},{"panels":["pepsi_front","pepsi_side"],"title":"soup can photo replaced by a blue cola can","refs":[{"f":"ref_00.jpg","w":768,"h":439,"kind":"scene overview","shows":"empty table, front camera"},{"f":"ref_01.jpg","w":768,"h":439,"kind":"scene overview","shows":"empty table, side camera"},{"f":"ref_02.jpg","w":578,"h":768,"kind":"object close-up","shows":"apple"},{"f":"ref_03.jpg","w":578,"h":768,"kind":"object close-up","shows":"bowl"},{"f":"ref_04.jpg","w":578,"h":768,"kind":"object close-up","shows":"protein drink box"},{"f":"ref_06.jpg","w":578,"h":768,"kind":"object close-up","shows":"book"},{"f":"ref_07.jpg","w":578,"h":768,"kind":"object close-up","shows":"banana"},{"f":"ref_10.jpg","w":290,"h":768,"kind":"object close-up","shows":"blue cola can","credit":"Photo: Dinkun Chen, \"COCA-COLA CAN & PEPSI-COLA CAN CHINESE VERSION\", Wikimedia Commons, CC BY-SA 4.0","changed":true}],"removed":[{"f":"ref_05.jpg","w":578,"h":768,"kind":"object close-up","shows":"soup can"}]}]}},{"name":"ic_apple","label":"Exchange the apple","src":"media/ic_apple.mp4?v=53a0f0c9","poster":"media/ic_apple.jpg?v=53a0f0c9","w":2244,"h":2368,"fps":25.0,"frames":325,"panels":{"orig_front":{"l":"Original photos","x":0,"y":0,"w":1012,"h":564,"c":[0,0,1012,564]},"orange_front":{"l":"Orange","x":1012,"y":0,"w":1012,"h":564,"c":[0,0,1012,564]},"redapple_front":{"l":"Red apple","x":0,"y":564,"w":1012,"h":564,"c":[0,0,1012,564]},"tennis_front":{"l":"Tennis ball","x":1012,"y":564,"w":1012,"h":564,"c":[0,0,1012,564]},"orig_side":{"l":"Original photos","x":0,"y":1128,"w":1122,"h":620,"c":[0,0,1122,620]},"orange_side":{"l":"Orange","x":1122,"y":1128,"w":1122,"h":620,"c":[0,0,1122,620]},"redapple_side":{"l":"Red apple","x":0,"y":1748,"w":1122,"h":620,"c":[0,0,1122,620]},"tennis_side":{"l":"Tennis ball","x":1122,"y":1748,"w":1122,"h":620,"c":[0,0,1122,620]}},"desc":"The same simulated episode; only the reference photo of the apple is exchanged.","credit":"Our own recording (Franka FR3 tabletop); exchanged object photos: see the credit of each reference picture","states":[{"label":"Orange","views":[["orig_front","orange_front"],["orig_side","orange_side"]],"imgs":[{"f":"ref_08.jpg","w":768,"h":746,"shows":"orange"}]},{"label":"Red apple","views":[["orig_front","redapple_front"],["orig_side","redapple_side"]],"imgs":[{"f":"ref_09.jpg","w":724,"h":768,"shows":"red apple"}]},{"label":"Tennis ball","views":[["orig_front","tennis_front"],["orig_side","tennis_side"]],"imgs":[{"f":"ref_10.jpg","w":764,"h":768,"shows":"tennis ball"}]}],"layout":"row","tags":["Front camera","Side camera"],"ar":3.604,"thumb":"media/thumbs/control__ic_apple.jpg?v=53a0f0c9","refs":{"dir":"media/ic_apple__refs/","ver":"53a0f0c9","sets":[{"panels":["orig_front","orig_side"],"title":"original reference photos","refs":[{"f":"ref_00.jpg","w":768,"h":439,"kind":"scene overview","shows":"empty table, front camera"},{"f":"ref_01.jpg","w":768,"h":439,"kind":"scene overview","shows":"empty table, side camera"},{"f":"ref_02.jpg","w":578,"h":768,"kind":"object close-up","shows":"apple"},{"f":"ref_03.jpg","w":578,"h":768,"kind":"object close-up","shows":"bowl"},{"f":"ref_04.jpg","w":578,"h":768,"kind":"object close-up","shows":"protein drink box"},{"f":"ref_05.jpg","w":578,"h":768,"kind":"object close-up","shows":"soup can"},{"f":"ref_06.jpg","w":578,"h":768,"kind":"object close-up","shows":"book"},{"f":"ref_07.jpg","w":578,"h":768,"kind":"object close-up","shows":"banana"}],"removed":[]},{"panels":["orange_front","orange_side"],"title":"apple photo replaced by an orange","refs":[{"f":"ref_00.jpg","w":768,"h":439,"kind":"scene overview","shows":"empty table, front camera"},{"f":"ref_01.jpg","w":768,"h":439,"kind":"scene overview","shows":"empty table, side camera"},{"f":"ref_03.jpg","w":578,"h":768,"kind":"object close-up","shows":"bowl"},{"f":"ref_04.jpg","w":578,"h":768,"kind":"object close-up","shows":"protein drink box"},{"f":"ref_05.jpg","w":578,"h":768,"kind":"object close-up","shows":"soup can"},{"f":"ref_06.jpg","w":578,"h":768,"kind":"object close-up","shows":"book"},{"f":"ref_07.jpg","w":578,"h":768,"kind":"object close-up","shows":"banana"},{"f":"ref_08.jpg","w":768,"h":746,"kind":"object close-up","shows":"orange","credit":"Photo: Filo gèn', \"Citrus reticulata fruit on white background\", Wikimedia Commons, CC BY-SA 4.0","changed":true}],"removed":[{"f":"ref_02.jpg","w":578,"h":768,"kind":"object close-up","shows":"apple"}]},{"panels":["redapple_front","redapple_side"],"title":"apple photo replaced by a red apple","refs":[{"f":"ref_00.jpg","w":768,"h":439,"kind":"scene overview","shows":"empty table, front camera"},{"f":"ref_01.jpg","w":768,"h":439,"kind":"scene overview","shows":"empty table, side camera"},{"f":"ref_03.jpg","w":578,"h":768,"kind":"object close-up","shows":"bowl"},{"f":"ref_04.jpg","w":578,"h":768,"kind":"object close-up","shows":"protein drink box"},{"f":"ref_05.jpg","w":578,"h":768,"kind":"object close-up","shows":"soup can"},{"f":"ref_06.jpg","w":578,"h":768,"kind":"object close-up","shows":"book"},{"f":"ref_07.jpg","w":578,"h":768,"kind":"object close-up","shows":"banana"},{"f":"ref_09.jpg","w":724,"h":768,"kind":"object close-up","shows":"red apple","credit":"Photo: Joe King, \"Apple (4573302424)\", Wikimedia Commons, CC BY 2.0","changed":true}],"removed":[{"f":"ref_02.jpg","w":578,"h":768,"kind":"object close-up","shows":"apple"}]},{"panels":["tennis_front","tennis_side"],"title":"apple photo replaced by a tennis ball","refs":[{"f":"ref_00.jpg","w":768,"h":439,"kind":"scene overview","shows":"empty table, front camera"},{"f":"ref_01.jpg","w":768,"h":439,"kind":"scene overview","shows":"empty table, side camera"},{"f":"ref_03.jpg","w":578,"h":768,"kind":"object close-up","shows":"bowl"},{"f":"ref_04.jpg","w":578,"h":768,"kind":"object close-up","shows":"protein drink box"},{"f":"ref_05.jpg","w":578,"h":768,"kind":"object close-up","shows":"soup can"},{"f":"ref_06.jpg","w":578,"h":768,"kind":"object close-up","shows":"book"},{"f":"ref_07.jpg","w":578,"h":768,"kind":"object close-up","shows":"banana"},{"f":"ref_10.jpg","w":764,"h":768,"kind":"object close-up","shows":"tennis ball","credit":"Photo: Fcb981, \"Tennis ball 01\", Wikimedia Commons, CC BY 2.5","changed":true}],"removed":[{"f":"ref_02.jpg","w":578,"h":768,"kind":"object close-up","shows":"apple"}]}]}},{"name":"ic_both","label":"Exchange both","src":"media/ic_both.mp4?v=3aca78ce","poster":"media/ic_both.jpg?v=3aca78ce","w":2244,"h":2368,"fps":25.0,"frames":325,"panels":{"orig_front":{"l":"Original photos","x":0,"y":0,"w":1012,"h":564,"c":[0,0,1012,564]},"pepsi_orange_front":{"l":"Blue can + orange","x":1012,"y":0,"w":1012,"h":564,"c":[0,0,1012,564]},"coke_redapple_front":{"l":"Cola can + red apple","x":0,"y":564,"w":1012,"h":564,"c":[0,0,1012,564]},"sprite_redapple_front":{"l":"Soda can + red apple","x":1012,"y":564,"w":1012,"h":564,"c":[0,0,1012,564]},"orig_side":{"l":"Original photos","x":0,"y":1128,"w":1122,"h":620,"c":[0,0,1122,620]},"pepsi_orange_side":{"l":"Blue can + orange","x":1122,"y":1128,"w":1122,"h":620,"c":[0,0,1122,620]},"coke_redapple_side":{"l":"Cola can + red apple","x":0,"y":1748,"w":1122,"h":620,"c":[0,0,1122,620]},"sprite_redapple_side":{"l":"Soda can + red apple","x":1122,"y":1748,"w":1122,"h":620,"c":[0,0,1122,620]}},"desc":"The same simulated episode; the reference photos of the apple and of the soup can are exchanged.","credit":"Our own recording (Franka FR3 tabletop); exchanged object photos: see the credit of each reference picture","states":[{"label":"Blue can + orange","views":[["orig_front","pepsi_orange_front"],["orig_side","pepsi_orange_side"]],"imgs":[{"f":"ref_08.jpg","w":290,"h":768,"shows":"blue cola can"},{"f":"ref_09.jpg","w":768,"h":746,"shows":"orange"}]},{"label":"Cola can + red apple","views":[["orig_front","coke_redapple_front"],["orig_side","coke_redapple_side"]],"imgs":[{"f":"ref_10.jpg","w":480,"h":768,"shows":"cola can"},{"f":"ref_11.jpg","w":724,"h":768,"shows":"red apple"}]},{"label":"Soda can + red apple","views":[["orig_front","sprite_redapple_front"],["orig_side","sprite_redapple_side"]],"imgs":[{"f":"ref_12.jpg","w":281,"h":570,"shows":"lemon-lime soda can"},{"f":"ref_11.jpg","w":724,"h":768,"shows":"red apple"}]}],"layout":"row","tags":["Front camera","Side camera"],"ar":3.604,"thumb":"media/thumbs/control__ic_both.jpg?v=3aca78ce","refs":{"dir":"media/ic_both__refs/","ver":"3aca78ce","sets":[{"panels":["orig_front","orig_side"],"title":"original reference photos","refs":[{"f":"ref_00.jpg","w":768,"h":439,"kind":"scene overview","shows":"empty table, front camera"},{"f":"ref_01.jpg","w":768,"h":439,"kind":"scene overview","shows":"empty table, side camera"},{"f":"ref_02.jpg","w":578,"h":768,"kind":"object close-up","shows":"apple"},{"f":"ref_03.jpg","w":578,"h":768,"kind":"object close-up","shows":"bowl"},{"f":"ref_04.jpg","w":578,"h":768,"kind":"object close-up","shows":"protein drink box"},{"f":"ref_05.jpg","w":578,"h":768,"kind":"object close-up","shows":"soup can"},{"f":"ref_06.jpg","w":578,"h":768,"kind":"object close-up","shows":"book"},{"f":"ref_07.jpg","w":578,"h":768,"kind":"object close-up","shows":"banana"}],"removed":[]},{"panels":["pepsi_orange_front","pepsi_orange_side"],"title":"soup can photo replaced by a blue cola can, apple photo replaced by an orange","refs":[{"f":"ref_00.jpg","w":768,"h":439,"kind":"scene overview","shows":"empty table, front camera"},{"f":"ref_01.jpg","w":768,"h":439,"kind":"scene overview","shows":"empty table, side camera"},{"f":"ref_03.jpg","w":578,"h":768,"kind":"object close-up","shows":"bowl"},{"f":"ref_04.jpg","w":578,"h":768,"kind":"object close-up","shows":"protein drink box"},{"f":"ref_06.jpg","w":578,"h":768,"kind":"object close-up","shows":"book"},{"f":"ref_07.jpg","w":578,"h":768,"kind":"object close-up","shows":"banana"},{"f":"ref_08.jpg","w":290,"h":768,"kind":"object close-up","shows":"blue cola can","credit":"Photo: Dinkun Chen, \"COCA-COLA CAN & PEPSI-COLA CAN CHINESE VERSION\", Wikimedia Commons, CC BY-SA 4.0","changed":true},{"f":"ref_09.jpg","w":768,"h":746,"kind":"object close-up","shows":"orange","credit":"Photo: Filo gèn', \"Citrus reticulata fruit on white background\", Wikimedia Commons, CC BY-SA 4.0","changed":true}],"removed":[{"f":"ref_02.jpg","w":578,"h":768,"kind":"object close-up","shows":"apple"},{"f":"ref_05.jpg","w":578,"h":768,"kind":"object close-up","shows":"soup can"}]},{"panels":["coke_redapple_front","coke_redapple_side"],"title":"soup can photo replaced by a cola can, apple photo replaced by a red apple","refs":[{"f":"ref_00.jpg","w":768,"h":439,"kind":"scene overview","shows":"empty table, front camera"},{"f":"ref_01.jpg","w":768,"h":439,"kind":"scene overview","shows":"empty table, side camera"},{"f":"ref_03.jpg","w":578,"h":768,"kind":"object close-up","shows":"bowl"},{"f":"ref_04.jpg","w":578,"h":768,"kind":"object close-up","shows":"protein drink box"},{"f":"ref_06.jpg","w":578,"h":768,"kind":"object close-up","shows":"book"},{"f":"ref_07.jpg","w":578,"h":768,"kind":"object close-up","shows":"banana"},{"f":"ref_10.jpg","w":480,"h":768,"kind":"object close-up","shows":"cola can","credit":"Photo: Willis Lam, \"Can of Coca Cola (26899145485)\", Wikimedia Commons, CC BY-SA 2.0","changed":true},{"f":"ref_11.jpg","w":724,"h":768,"kind":"object close-up","shows":"red apple","credit":"Photo: Joe King, \"Apple (4573302424)\", Wikimedia Commons, CC BY 2.0","changed":true}],"removed":[{"f":"ref_02.jpg","w":578,"h":768,"kind":"object close-up","shows":"apple"},{"f":"ref_05.jpg","w":578,"h":768,"kind":"object close-up","shows":"soup can"}]},{"panels":["sprite_redapple_front","sprite_redapple_side"],"title":"soup can photo replaced by a lemon-lime soda can, apple photo replaced by a red apple","refs":[{"f":"ref_00.jpg","w":768,"h":439,"kind":"scene overview","shows":"empty table, front camera"},{"f":"ref_01.jpg","w":768,"h":439,"kind":"scene overview","shows":"empty table, side camera"},{"f":"ref_03.jpg","w":578,"h":768,"kind":"object close-up","shows":"bowl"},{"f":"ref_04.jpg","w":578,"h":768,"kind":"object close-up","shows":"protein drink box"},{"f":"ref_06.jpg","w":578,"h":768,"kind":"object close-up","shows":"book"},{"f":"ref_07.jpg","w":578,"h":768,"kind":"object close-up","shows":"banana"},{"f":"ref_12.jpg","w":281,"h":570,"kind":"object close-up","shows":"lemon-lime soda can","credit":"Photo: Striker9498, Wikimedia Commons, CC BY-SA 3.0","changed":true},{"f":"ref_11.jpg","w":724,"h":768,"kind":"object close-up","shows":"red apple","credit":"Photo: Joe King, \"Apple (4573302424)\", Wikimedia Commons, CC BY 2.0","changed":true}],"removed":[{"f":"ref_02.jpg","w":578,"h":768,"kind":"object close-up","shows":"apple"},{"f":"ref_05.jpg","w":578,"h":768,"kind":"object close-up","shows":"soup can"}]}]}}],"refsOpen":false,"wipe":true,"cycle":4.34,"states_title":"New photo"}</script>
+</figure>
+  </div>
+</section>
+
+<section class="sec" id="applications">
+  <div class="wrap">
+    <header class="sec-head">
+      <p class="eyebrow">Applications</p>
+      <h2>Training data for real-robot policies</h2>
+      <p class="lead">Render simulated demonstrations with RobotDLSS, train on them, and deploy on the real robot without real demonstrations.</p>
+    </header>
+  </div>
+  <div class="wrap wide">
+    <div class="app">
+      <div class="app-text">
+        <h3>Block manipulation on a Franka FR3</h3>
+        <!-- source: tab/real_main_table.tex: RobotDLSS has the highest real SR in all 3 tasks x 2 policies; stack, pi0.5: ray tracing 40, RobotDLSS 77 -->
+        <p>Diffusion Policy and π<sub>0.5</sub> were trained only on simulated demonstrations of stack, flip and rotate. With RobotDLSS frames they reach the highest real success rate in all six settings: for stack with π<sub>0.5</sub>, 77% against 40% with ray-traced frames.</p>
+      </div>
+      <div class="app-media duo">
+        <div><p class="app-cap">Training data</p><figure class="rd rd-bare" data-rd id="viewer-blocks" style="--rd-ar: 3.55">
+  <div class="rd-frame">
+    <div class="rd-stage">
+      <noscript><img class="rd-noscript" src="media/blocks.jpg?v=48fa1694" alt="Simulated block-stacking demonstration (ray-traced simulator render), front and wrist cameras (all panels side by side; the interactive comparison needs JavaScript)" loading="lazy"></noscript>
+    </div>
+    <div class="rd-states" hidden></div>
+    <div class="rd-refs" hidden></div>
+  </div>
+  <figcaption class="rd-cap" hidden><span class="rd-desc">Simulated block-stacking demonstration (ray-traced simulator render), front and wrist cameras</span> <small class="rd-credit">Source: Our own simulated data</small></figcaption>
+  <script type="application/json">{"id":"blocks","variants":[{"name":"blocks","label":"blocks","src":"media/blocks.mp4?v=48fa1694","poster":"media/blocks.jpg?v=48fa1694","w":2272,"h":1280,"fps":12.0,"frames":163,"panels":{"sim_front":{"l":"Simulator","x":0,"y":0,"w":1136,"h":640,"c":[0,0,1136,640]},"ours_front":{"l":"RobotDLSS","x":0,"y":640,"w":1136,"h":640,"c":[0,0,1136,640]},"sim_gripper":{"l":"Simulator","x":1136,"y":0,"w":1136,"h":640,"c":[0,0,1136,640]},"ours_gripper":{"l":"RobotDLSS","x":1136,"y":640,"w":1136,"h":640,"c":[0,0,1136,640]}},"desc":"Simulated block-stacking demonstration (ray-traced simulator render), front and wrist cameras","credit":"Our own simulated data","states":[{"label":"","views":[["sim_front","ours_front"],["sim_gripper","ours_gripper"]]}],"layout":"row","tags":["Front camera","Wrist camera"],"ar":3.55,"thumb":"media/thumbs/blocks__blocks.jpg?v=48fa1694","refs":{"dir":"media/blocks__refs/","ver":"48fa1694","sets":[{"panels":["ours_front"],"title":"","refs":[{"f":"ref_00.jpg","w":768,"h":432,"kind":"scene overview"},{"f":"ref_01.jpg","w":768,"h":432,"kind":"scene overview"},{"f":"ref_02.jpg","w":738,"h":768,"kind":"object close-up","shows":"block H"},{"f":"ref_03.jpg","w":728,"h":768,"kind":"object close-up","shows":"block H"},{"f":"ref_04.jpg","w":748,"h":768,"kind":"object close-up","shows":"block E"},{"f":"ref_05.jpg","w":732,"h":768,"kind":"object close-up","shows":"block E"},{"f":"ref_06.jpg","w":751,"h":768,"kind":"object close-up","shows":"block U"},{"f":"ref_07.jpg","w":764,"h":768,"kind":"object close-up","shows":"block U"},{"f":"ref_08.jpg","w":736,"h":768,"kind":"object close-up","shows":"block K"},{"f":"ref_09.jpg","w":741,"h":768,"kind":"object close-up","shows":"block K"}],"removed":[]},{"panels":["ours_gripper"],"title":"","refs":[{"f":"ref_00.jpg","w":768,"h":432,"kind":"scene overview"},{"f":"ref_01.jpg","w":768,"h":432,"kind":"scene overview"},{"f":"ref_02.jpg","w":738,"h":768,"kind":"object close-up","shows":"block H"},{"f":"ref_03.jpg","w":728,"h":768,"kind":"object close-up","shows":"block H"},{"f":"ref_04.jpg","w":748,"h":768,"kind":"object close-up","shows":"block E"},{"f":"ref_05.jpg","w":732,"h":768,"kind":"object close-up","shows":"block E"},{"f":"ref_06.jpg","w":751,"h":768,"kind":"object close-up","shows":"block U"},{"f":"ref_07.jpg","w":764,"h":768,"kind":"object close-up","shows":"block U"},{"f":"ref_08.jpg","w":736,"h":768,"kind":"object close-up","shows":"block K"},{"f":"ref_09.jpg","w":741,"h":768,"kind":"object close-up","shows":"block K"}],"removed":[]}]}}],"refsOpen":false,"refs":false}</script>
+</figure></div>
+        <div><p class="app-cap">The trained policy on the real robot</p><figure class="rd rd-bare" data-rd id="viewer-rollouts" style="--rd-ar: 3.5556">
+  <div class="rd-rail" role="group" aria-label="Choose a clip">
+    <button type="button" class="rd-tab" data-i="0" aria-pressed="true">
+      <img src="media/thumbs/rollouts__real_stack.jpg?v=87cdfa2a" alt="" width="64" height="40" loading="lazy" decoding="async">
+      <span>Stack · π0.5</span>
+    </button>
+    <button type="button" class="rd-tab" data-i="1" aria-pressed="false">
+      <img src="media/thumbs/rollouts__real_flip.jpg?v=4cb9380c" alt="" width="64" height="40" loading="lazy" decoding="async">
+      <span>Flip · Diffusion Policy</span>
+    </button>
+  </div>
+  <div class="rd-frame">
+    <div class="rd-stage">
+      <noscript><img class="rd-noscript" src="media/real_stack.jpg?v=87cdfa2a" alt="Real rollout, stack: π0.5 trained only on simulated demonstrations rendered by RobotDLSS (all panels side by side; the interactive comparison needs JavaScript)" loading="lazy"></noscript>
+    </div>
+    <div class="rd-states" hidden></div>
+    <div class="rd-refs" hidden></div>
+  </div>
+  <figcaption class="rd-cap" hidden><span class="rd-desc">Real rollout, stack: π0.5 trained only on simulated demonstrations rendered by RobotDLSS</span> <small class="rd-credit">Source: Our own recording (Franka FR3)</small></figcaption>
+  <script type="application/json">{"id":"rollouts","variants":[{"name":"real_stack","label":"Stack · π0.5","src":"media/real_stack.mp4?v=87cdfa2a","poster":"media/real_stack.jpg?v=87cdfa2a","w":2560,"h":720,"fps":25.0,"frames":405,"panels":{"front":{"l":"Front camera","x":0,"y":0,"w":1280,"h":720,"c":[0,0,1280,720]},"wrist":{"l":"Wrist camera","x":1280,"y":0,"w":1280,"h":720,"c":[0,0,1280,720]}},"desc":"Real rollout, stack: π0.5 trained only on simulated demonstrations rendered by RobotDLSS","credit":"Our own recording (Franka FR3)","states":[{"label":"","views":[["front",null],["wrist",null]]}],"layout":"row","ar":3.5556,"thumb":"media/thumbs/rollouts__real_stack.jpg?v=87cdfa2a"},{"name":"real_flip","label":"Flip · Diffusion Policy","src":"media/real_flip.mp4?v=4cb9380c","poster":"media/real_flip.jpg?v=4cb9380c","w":2560,"h":720,"fps":25.0,"frames":188,"panels":{"front":{"l":"Front camera","x":0,"y":0,"w":1280,"h":720,"c":[0,0,1280,720]},"wrist":{"l":"Wrist camera","x":1280,"y":0,"w":1280,"h":720,"c":[0,0,1280,720]}},"desc":"Real rollout, flip: Diffusion Policy trained only on simulated demonstrations rendered by RobotDLSS","credit":"Our own recording (Franka FR3)","states":[{"label":"","views":[["front",null],["wrist",null]]}],"layout":"row","ar":3.5556,"thumb":"media/thumbs/rollouts__real_flip.jpg?v=4cb9380c"}],"refsOpen":false,"refs":false}</script>
+</figure></div>
+      </div>
+    </div>
+
+    <div class="app">
+      <div class="app-text">
+        <h3>MolmoSpaces at scale</h3>
+        <!-- source: tab/molmobot_table.tex and tab/real_main_table.tex (MolmoBot block): 14/30 (47%) vs 19/30 (63%) -->
+        <p>Large simulated datasets have no real scene to photograph. An image model paints the reference images from the first simulated frame, and RobotDLSS renders the whole episode in that appearance. MolmoBot trained on the re-rendered data succeeded in 19 of 30 real pick-and-place trials, against 14 of 30 with the simulator renders; with 30 trials this difference is not statistically significant.</p>
+<p>The released model comes with this workflow: it replays each recorded episode, paints the references and renders all cameras of the episode together. The episodes below were made that way.</p>        <p><a class="textlink" href="https://huggingface.co/datasets/allenai/RobotDLSS-MolmoSpaces" rel="noopener">Get the re-rendered dataset <svg viewBox="0 0 20 20" width="16" height="16" aria-hidden="true"><path d="M4 10h11M11 5.5l4.5 4.5-4.5 4.5" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"/></svg>
+</a> &nbsp; <a class="textlink" href="docs/rerender/">Re-render your own dataset <svg viewBox="0 0 20 20" width="16" height="16" aria-hidden="true"><path d="M4 10h11M11 5.5l4.5 4.5-4.5 4.5" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"/></svg>
+</a></p>
+      </div>
+      <div class="app-media duo">
+        <div><p class="app-cap">One episode, two appearances</p><figure class="rd rd-bare" data-rd id="viewer-molmospaces" style="--rd-ar: 3.5438">
+  <div class="rd-rail" role="group" aria-label="Choose a clip">
+    <button type="button" class="rd-tab" data-i="0" aria-pressed="true">
+      <img src="media/thumbs/molmospaces__molmo_ep00.jpg?v=67fe9957" alt="" width="64" height="40" loading="lazy" decoding="async">
+      <span>Episode 1</span>
+    </button>
+    <button type="button" class="rd-tab" data-i="1" aria-pressed="false">
+      <img src="media/thumbs/molmospaces__molmo_ep01.jpg?v=42b6c0a1" alt="" width="64" height="40" loading="lazy" decoding="async">
+      <span>Episode 2</span>
+    </button>
+  </div>
+  <div class="rd-frame">
+    <div class="rd-stage">
+      <noscript><img class="rd-noscript" src="media/molmo_ep00.jpg?v=67fe9957" alt="MolmoSpaces pick-and-place episode, external camera (all panels side by side; the interactive comparison needs JavaScript)" loading="lazy"></noscript>
+    </div>
+    <div class="rd-states" hidden></div>
+    <div class="rd-refs" hidden></div>
+  </div>
+  <figcaption class="rd-cap" hidden><span class="rd-desc">MolmoSpaces pick-and-place episode, external camera</span> <small class="rd-credit">Source: MolmoSpaces · CC BY 4.0</small></figcaption>
+  <script type="application/json">{"id":"molmospaces","variants":[{"name":"molmo_ep00","label":"Episode 1","src":"media/molmo_ep00.mp4?v=67fe9957","poster":"media/molmo_ep00.jpg?v=67fe9957","w":3402,"h":640,"fps":15.15,"frames":254,"panels":{"sim":{"l":"Simulator","x":0,"y":0,"w":1134,"h":640,"c":[0,0,1134,640]},"ours_1":{"l":"RobotDLSS","x":1134,"y":0,"w":1134,"h":640,"c":[0,0,1134,640]},"ours_2":{"l":"RobotDLSS","x":2268,"y":0,"w":1134,"h":640,"c":[0,0,1134,640]}},"desc":"MolmoSpaces pick-and-place episode, external camera","credit":"MolmoSpaces · CC BY 4.0","states":[{"label":"","views":[["sim","ours_1"],["sim","ours_2"]]}],"layout":"row","tags":["Appearance 1","Appearance 2"],"ar":3.5438,"thumb":"media/thumbs/molmospaces__molmo_ep00.jpg?v=67fe9957","refs":{"dir":"media/molmo_ep00__refs/","ver":"67fe9957","sets":[{"panels":["ours_1"],"title":"","refs":[{"f":"ref_00.jpg","w":624,"h":352,"kind":"scene overview"},{"f":"ref_01.jpg","w":624,"h":352,"kind":"scene overview"},{"f":"ref_02.jpg","w":624,"h":352,"kind":"scene overview"},{"f":"ref_03.jpg","w":256,"h":256,"kind":"object close-up","shows":"receptacle"},{"f":"ref_04.jpg","w":256,"h":256,"kind":"object close-up","shows":"another object"},{"f":"ref_05.jpg","w":256,"h":256,"kind":"object close-up","shows":"object to pick up"},{"f":"ref_06.jpg","w":256,"h":256,"kind":"robot"}],"removed":[]},{"panels":["ours_2"],"title":"","refs":[{"f":"ref_07.jpg","w":624,"h":352,"kind":"scene overview"},{"f":"ref_08.jpg","w":624,"h":352,"kind":"scene overview"},{"f":"ref_09.jpg","w":624,"h":352,"kind":"scene overview"},{"f":"ref_10.jpg","w":256,"h":256,"kind":"object close-up","shows":"object to pick up"},{"f":"ref_11.jpg","w":256,"h":256,"kind":"object close-up","shows":"receptacle"},{"f":"ref_12.jpg","w":256,"h":256,"kind":"object close-up","shows":"another object"},{"f":"ref_13.jpg","w":256,"h":256,"kind":"robot"}],"removed":[]}]}},{"name":"molmo_ep01","label":"Episode 2","src":"media/molmo_ep01.mp4?v=42b6c0a1","poster":"media/molmo_ep01.jpg?v=42b6c0a1","w":3402,"h":640,"fps":15.15,"frames":258,"panels":{"sim":{"l":"Simulator","x":0,"y":0,"w":1134,"h":640,"c":[0,0,1134,640]},"ours_1":{"l":"RobotDLSS","x":1134,"y":0,"w":1134,"h":640,"c":[0,0,1134,640]},"ours_2":{"l":"RobotDLSS","x":2268,"y":0,"w":1134,"h":640,"c":[0,0,1134,640]}},"desc":"MolmoSpaces pick-and-place episode, external camera","credit":"MolmoSpaces · CC BY 4.0","states":[{"label":"","views":[["sim","ours_1"],["sim","ours_2"]]}],"layout":"row","tags":["Appearance 1","Appearance 2"],"ar":3.5438,"thumb":"media/thumbs/molmospaces__molmo_ep01.jpg?v=42b6c0a1","refs":{"dir":"media/molmo_ep01__refs/","ver":"42b6c0a1","sets":[{"panels":["ours_1"],"title":"","refs":[{"f":"ref_00.jpg","w":624,"h":352,"kind":"scene overview"},{"f":"ref_01.jpg","w":624,"h":352,"kind":"scene overview"},{"f":"ref_02.jpg","w":624,"h":352,"kind":"scene overview"},{"f":"ref_03.jpg","w":256,"h":256,"kind":"object close-up","shows":"another object"},{"f":"ref_04.jpg","w":256,"h":256,"kind":"object close-up","shows":"object to pick up"},{"f":"ref_05.jpg","w":256,"h":256,"kind":"object close-up","shows":"receptacle"},{"f":"ref_06.jpg","w":256,"h":256,"kind":"robot"}],"removed":[]},{"panels":["ours_2"],"title":"","refs":[{"f":"ref_07.jpg","w":624,"h":352,"kind":"scene overview"},{"f":"ref_08.jpg","w":624,"h":352,"kind":"scene overview"},{"f":"ref_09.jpg","w":624,"h":352,"kind":"scene overview"},{"f":"ref_10.jpg","w":256,"h":256,"kind":"object close-up","shows":"another object"},{"f":"ref_11.jpg","w":256,"h":256,"kind":"object close-up","shows":"object to pick up"},{"f":"ref_12.jpg","w":256,"h":256,"kind":"object close-up","shows":"receptacle"},{"f":"ref_13.jpg","w":256,"h":256,"kind":"robot"}],"removed":[]}]}}],"refsOpen":false,"refs":false}</script>
+</figure></div>
+        <div><p class="app-cap">MolmoBot on the real robot</p><figure class="rd rd-bare" data-rd id="viewer-molmobot_rollout" style="--rd-ar: 3.5556">
+  <div class="rd-frame">
+    <div class="rd-stage">
+      <noscript><img class="rd-noscript" src="media/real_molmobot.jpg?v=2faf2014" alt="Real rollout: MolmoBot, trained on the re-rendered MolmoSpaces data (all panels side by side; the interactive comparison needs JavaScript)" loading="lazy"></noscript>
+    </div>
+    <div class="rd-states" hidden></div>
+    <div class="rd-refs" hidden></div>
+  </div>
+  <figcaption class="rd-cap" hidden><span class="rd-desc">Real rollout: MolmoBot, trained on the re-rendered MolmoSpaces data</span> <small class="rd-credit">Source: Our own recording (Franka FR3)</small></figcaption>
+  <script type="application/json">{"id":"molmobot_rollout","variants":[{"name":"real_molmobot","label":"MolmoBot on the real robot","src":"media/real_molmobot.mp4?v=2faf2014","poster":"media/real_molmobot.jpg?v=2faf2014","w":2560,"h":720,"fps":15.0,"frames":131,"panels":{"front":{"l":"Front camera","x":0,"y":0,"w":1280,"h":720,"c":[0,0,1280,720]},"wrist":{"l":"Wrist camera","x":1280,"y":0,"w":1280,"h":720,"c":[0,0,1280,720]}},"desc":"Real rollout: MolmoBot, trained on the re-rendered MolmoSpaces data","credit":"Our own recording (Franka FR3)","states":[{"label":"","views":[["front",null],["wrist",null]]}],"layout":"row","ar":3.5556,"thumb":"media/thumbs/molmobot_rollout__real_molmobot.jpg?v=2faf2014"}],"refsOpen":false,"refs":false}</script>
+</figure></div>
+      </div>
+      <div class="app-media"><p class="app-cap">More episodes: three of five cameras, two appearances each</p><figure class="rd rd-bare" data-rd id="viewer-molmospaces_more" style="--rd-ar: 2.6087">
+  <div class="rd-rail" role="group" aria-label="Choose a clip">
+    <button type="button" class="rd-tab" data-i="0" aria-pressed="true">
+      <img src="media/thumbs/molmospaces_more__molmo_more_01.jpg?v=12ba63c7" alt="" width="64" height="40" loading="lazy" decoding="async">
+      <span>Wine bottle</span>
+    </button>
+    <button type="button" class="rd-tab" data-i="1" aria-pressed="false">
+      <img src="media/thumbs/molmospaces_more__molmo_more_02.jpg?v=75833b6b" alt="" width="64" height="40" loading="lazy" decoding="async">
+      <span>Deodorant</span>
+    </button>
+    <button type="button" class="rd-tab" data-i="2" aria-pressed="false">
+      <img src="media/thumbs/molmospaces_more__molmo_more_03.jpg?v=397fc7ed" alt="" width="64" height="40" loading="lazy" decoding="async">
+      <span>Cup in mug</span>
+    </button>
+    <button type="button" class="rd-tab" data-i="3" aria-pressed="false">
+      <img src="media/thumbs/molmospaces_more__molmo_more_04.jpg?v=cdd90012" alt="" width="64" height="40" loading="lazy" decoding="async">
+      <span>Phone</span>
+    </button>
+    <button type="button" class="rd-tab" data-i="4" aria-pressed="false">
+      <img src="media/thumbs/molmospaces_more__molmo_more_05.jpg?v=09a4af7c" alt="" width="64" height="40" loading="lazy" decoding="async">
+      <span>Cork</span>
+    </button>
+    <button type="button" class="rd-tab" data-i="5" aria-pressed="false">
+      <img src="media/thumbs/molmospaces_more__molmo_more_06.jpg?v=68b5a5af" alt="" width="64" height="40" loading="lazy" decoding="async">
+      <span>Lipstick</span>
+    </button>
+  </div>
+  <div class="rd-frame">
+    <div class="rd-stage">
+      <noscript><img class="rd-noscript" src="media/molmo_more_01.jpg?v=12ba63c7" alt="MolmoSpaces episode: lift the wine bottle by the neck. Shoulder, wrist and side cameras; two appearances drawn by the re-render workflow (all panels side by side; the interactive comparison needs JavaScript)" loading="lazy"></noscript>
+    </div>
+    <div class="rd-states" hidden></div>
+    <div class="rd-refs" hidden></div>
+  </div>
+  <figcaption class="rd-cap" hidden><span class="rd-desc">MolmoSpaces episode: lift the wine bottle by the neck. Shoulder, wrist and side cameras; two appearances drawn by the re-render workflow</span> <small class="rd-credit">Source: MolmoSpaces · CC BY 4.0</small></figcaption>
+  <script type="application/json">{"id":"molmospaces_more","variants":[{"name":"molmo_more_01","label":"Wine bottle","src":"media/molmo_more_01.mp4?v=12ba63c7","poster":"media/molmo_more_01.jpg?v=12ba63c7","w":1920,"h":1104,"fps":15.15,"frames":104,"panels":{"sim_ext":{"l":"Simulator","x":0,"y":0,"w":640,"h":368,"c":[0,0,640,368]},"ours_ext_1":{"l":"RobotDLSS · appearance 1","x":0,"y":368,"w":640,"h":368,"c":[0,0,640,368]},"ours_ext_2":{"l":"RobotDLSS · appearance 2","x":0,"y":736,"w":640,"h":368,"c":[0,0,640,368]},"sim_wrist":{"l":"Simulator","x":640,"y":0,"w":640,"h":368,"c":[0,0,640,368]},"ours_wrist_1":{"l":"RobotDLSS · appearance 1","x":640,"y":368,"w":640,"h":368,"c":[0,0,640,368]},"ours_wrist_2":{"l":"RobotDLSS · appearance 2","x":640,"y":736,"w":640,"h":368,"c":[0,0,640,368]},"sim_side":{"l":"Simulator","x":1280,"y":0,"w":640,"h":368,"c":[0,0,640,368]},"ours_side_1":{"l":"RobotDLSS · appearance 1","x":1280,"y":368,"w":640,"h":368,"c":[0,0,640,368]},"ours_side_2":{"l":"RobotDLSS · appearance 2","x":1280,"y":736,"w":640,"h":368,"c":[0,0,640,368]}},"desc":"MolmoSpaces episode: lift the wine bottle by the neck. Shoulder, wrist and side cameras; two appearances drawn by the re-render workflow","credit":"MolmoSpaces · CC BY 4.0","states":[{"label":"Appearance 1","views":[["sim_ext","ours_ext_1"],["sim_wrist","ours_wrist_1"],["sim_side","ours_side_1"]]},{"label":"Appearance 2","views":[["sim_ext","ours_ext_2"],["sim_wrist","ours_wrist_2"],["sim_side","ours_side_2"]]}],"layout":"feature","tags":["Shoulder camera","Wrist camera","Side camera"],"ar":2.6087,"thumb":"media/thumbs/molmospaces_more__molmo_more_01.jpg?v=12ba63c7","refs":{"dir":"media/molmo_more_01__refs/","ver":"12ba63c7","sets":[{"panels":["ours_ext_1","ours_wrist_1","ours_side_1"],"title":"","refs":[{"f":"ref_00.jpg","w":640,"h":368,"kind":"scene overview"},{"f":"ref_01.jpg","w":640,"h":368,"kind":"scene overview"},{"f":"ref_02.jpg","w":640,"h":368,"kind":"scene overview"},{"f":"ref_03.jpg","w":256,"h":256,"kind":"object close-up"},{"f":"ref_04.jpg","w":256,"h":256,"kind":"object close-up"},{"f":"ref_05.jpg","w":256,"h":256,"kind":"object close-up","shows":"another object"},{"f":"ref_06.jpg","w":256,"h":256,"kind":"robot"}],"removed":[]},{"panels":["ours_ext_2","ours_wrist_2","ours_side_2"],"title":"","refs":[{"f":"ref_07.jpg","w":640,"h":368,"kind":"scene overview"},{"f":"ref_08.jpg","w":640,"h":368,"kind":"scene overview"},{"f":"ref_07.jpg","w":640,"h":368,"kind":"scene overview"},{"f":"ref_09.jpg","w":256,"h":256,"kind":"object close-up"},{"f":"ref_10.jpg","w":256,"h":256,"kind":"object close-up","shows":"another object"},{"f":"ref_11.jpg","w":256,"h":256,"kind":"object close-up"},{"f":"ref_06.jpg","w":256,"h":256,"kind":"robot"}],"removed":[]}]}},{"name":"molmo_more_02","label":"Deodorant","src":"media/molmo_more_02.mp4?v=75833b6b","poster":"media/molmo_more_02.jpg?v=75833b6b","w":1920,"h":1104,"fps":15.15,"frames":146,"panels":{"sim_ext":{"l":"Simulator","x":0,"y":0,"w":640,"h":368,"c":[0,0,640,368]},"ours_ext_1":{"l":"RobotDLSS · appearance 1","x":0,"y":368,"w":640,"h":368,"c":[0,0,640,368]},"ours_ext_2":{"l":"RobotDLSS · appearance 2","x":0,"y":736,"w":640,"h":368,"c":[0,0,640,368]},"sim_wrist":{"l":"Simulator","x":640,"y":0,"w":640,"h":368,"c":[0,0,640,368]},"ours_wrist_1":{"l":"RobotDLSS · appearance 1","x":640,"y":368,"w":640,"h":368,"c":[0,0,640,368]},"ours_wrist_2":{"l":"RobotDLSS · appearance 2","x":640,"y":736,"w":640,"h":368,"c":[0,0,640,368]},"sim_side":{"l":"Simulator","x":1280,"y":0,"w":640,"h":368,"c":[0,0,640,368]},"ours_side_1":{"l":"RobotDLSS · appearance 1","x":1280,"y":368,"w":640,"h":368,"c":[0,0,640,368]},"ours_side_2":{"l":"RobotDLSS · appearance 2","x":1280,"y":736,"w":640,"h":368,"c":[0,0,640,368]}},"desc":"MolmoSpaces episode: drop the deodorant into the paper cup. Shoulder, wrist and side cameras; two appearances drawn by the re-render workflow","credit":"MolmoSpaces · CC BY 4.0","states":[{"label":"Appearance 1","views":[["sim_ext","ours_ext_1"],["sim_wrist","ours_wrist_1"],["sim_side","ours_side_1"]]},{"label":"Appearance 2","views":[["sim_ext","ours_ext_2"],["sim_wrist","ours_wrist_2"],["sim_side","ours_side_2"]]}],"layout":"feature","tags":["Shoulder camera","Wrist camera","Side camera"],"ar":2.6087,"thumb":"media/thumbs/molmospaces_more__molmo_more_02.jpg?v=75833b6b","refs":{"dir":"media/molmo_more_02__refs/","ver":"75833b6b","sets":[{"panels":["ours_ext_1","ours_wrist_1","ours_side_1"],"title":"","refs":[{"f":"ref_00.jpg","w":640,"h":368,"kind":"scene overview"},{"f":"ref_01.jpg","w":640,"h":368,"kind":"scene overview"},{"f":"ref_02.jpg","w":640,"h":368,"kind":"scene overview"},{"f":"ref_03.jpg","w":256,"h":256,"kind":"object close-up"},{"f":"ref_04.jpg","w":256,"h":256,"kind":"object close-up"},{"f":"ref_05.jpg","w":256,"h":256,"kind":"object close-up","shows":"another object"},{"f":"ref_06.jpg","w":256,"h":256,"kind":"robot"}],"removed":[]},{"panels":["ours_ext_2","ours_wrist_2","ours_side_2"],"title":"","refs":[{"f":"ref_07.jpg","w":640,"h":368,"kind":"scene overview"},{"f":"ref_08.jpg","w":640,"h":368,"kind":"scene overview"},{"f":"ref_09.jpg","w":640,"h":368,"kind":"scene overview"},{"f":"ref_10.jpg","w":256,"h":256,"kind":"object close-up"},{"f":"ref_11.jpg","w":256,"h":256,"kind":"object close-up"},{"f":"ref_12.jpg","w":256,"h":256,"kind":"object close-up","shows":"another object"},{"f":"ref_13.jpg","w":256,"h":256,"kind":"robot"}],"removed":[]}]}},{"name":"molmo_more_03","label":"Cup in mug","src":"media/molmo_more_03.mp4?v=397fc7ed","poster":"media/molmo_more_03.jpg?v=397fc7ed","w":1920,"h":1104,"fps":15.15,"frames":128,"panels":{"sim_ext":{"l":"Simulator","x":0,"y":0,"w":640,"h":368,"c":[0,0,640,368]},"ours_ext_1":{"l":"RobotDLSS · appearance 1","x":0,"y":368,"w":640,"h":368,"c":[0,0,640,368]},"ours_ext_2":{"l":"RobotDLSS · appearance 2","x":0,"y":736,"w":640,"h":368,"c":[0,0,640,368]},"sim_wrist":{"l":"Simulator","x":640,"y":0,"w":640,"h":368,"c":[0,0,640,368]},"ours_wrist_1":{"l":"RobotDLSS · appearance 1","x":640,"y":368,"w":640,"h":368,"c":[0,0,640,368]},"ours_wrist_2":{"l":"RobotDLSS · appearance 2","x":640,"y":736,"w":640,"h":368,"c":[0,0,640,368]},"sim_side":{"l":"Simulator","x":1280,"y":0,"w":640,"h":368,"c":[0,0,640,368]},"ours_side_1":{"l":"RobotDLSS · appearance 1","x":1280,"y":368,"w":640,"h":368,"c":[0,0,640,368]},"ours_side_2":{"l":"RobotDLSS · appearance 2","x":1280,"y":736,"w":640,"h":368,"c":[0,0,640,368]}},"desc":"MolmoSpaces episode: nest the paper cup inside the coffee mug. Shoulder, wrist and side cameras; two appearances drawn by the re-render workflow","credit":"MolmoSpaces · CC BY 4.0","states":[{"label":"Appearance 1","views":[["sim_ext","ours_ext_1"],["sim_wrist","ours_wrist_1"],["sim_side","ours_side_1"]]},{"label":"Appearance 2","views":[["sim_ext","ours_ext_2"],["sim_wrist","ours_wrist_2"],["sim_side","ours_side_2"]]}],"layout":"feature","tags":["Shoulder camera","Wrist camera","Side camera"],"ar":2.6087,"thumb":"media/thumbs/molmospaces_more__molmo_more_03.jpg?v=397fc7ed","refs":{"dir":"media/molmo_more_03__refs/","ver":"397fc7ed","sets":[{"panels":["ours_ext_1","ours_wrist_1","ours_side_1"],"title":"","refs":[{"f":"ref_00.jpg","w":640,"h":368,"kind":"scene overview"},{"f":"ref_01.jpg","w":640,"h":368,"kind":"scene overview"},{"f":"ref_02.jpg","w":640,"h":368,"kind":"scene overview"},{"f":"ref_03.jpg","w":256,"h":256,"kind":"object close-up"},{"f":"ref_04.jpg","w":256,"h":256,"kind":"object close-up","shows":"another object"},{"f":"ref_05.jpg","w":256,"h":256,"kind":"object close-up"},{"f":"ref_06.jpg","w":256,"h":256,"kind":"robot"}],"removed":[]},{"panels":["ours_ext_2","ours_wrist_2","ours_side_2"],"title":"","refs":[{"f":"ref_07.jpg","w":640,"h":368,"kind":"scene overview"},{"f":"ref_08.jpg","w":640,"h":368,"kind":"scene overview"},{"f":"ref_09.jpg","w":640,"h":368,"kind":"scene overview"},{"f":"ref_10.jpg","w":256,"h":256,"kind":"object close-up"},{"f":"ref_11.jpg","w":256,"h":256,"kind":"object close-up"},{"f":"ref_12.jpg","w":256,"h":256,"kind":"object close-up","shows":"another object"},{"f":"ref_13.jpg","w":256,"h":256,"kind":"robot"}],"removed":[]}]}},{"name":"molmo_more_04","label":"Phone","src":"media/molmo_more_04.mp4?v=cdd90012","poster":"media/molmo_more_04.jpg?v=cdd90012","w":1920,"h":1104,"fps":15.15,"frames":129,"panels":{"sim_ext":{"l":"Simulator","x":0,"y":0,"w":640,"h":368,"c":[0,0,640,368]},"ours_ext_1":{"l":"RobotDLSS · appearance 1","x":0,"y":368,"w":640,"h":368,"c":[0,0,640,368]},"ours_ext_2":{"l":"RobotDLSS · appearance 2","x":0,"y":736,"w":640,"h":368,"c":[0,0,640,368]},"sim_wrist":{"l":"Simulator","x":640,"y":0,"w":640,"h":368,"c":[0,0,640,368]},"ours_wrist_1":{"l":"RobotDLSS · appearance 1","x":640,"y":368,"w":640,"h":368,"c":[0,0,640,368]},"ours_wrist_2":{"l":"RobotDLSS · appearance 2","x":640,"y":736,"w":640,"h":368,"c":[0,0,640,368]},"sim_side":{"l":"Simulator","x":1280,"y":0,"w":640,"h":368,"c":[0,0,640,368]},"ours_side_1":{"l":"RobotDLSS · appearance 1","x":1280,"y":368,"w":640,"h":368,"c":[0,0,640,368]},"ours_side_2":{"l":"RobotDLSS · appearance 2","x":1280,"y":736,"w":640,"h":368,"c":[0,0,640,368]}},"desc":"MolmoSpaces episode: prop the phone against the clock. Shoulder, wrist and side cameras; two appearances drawn by the re-render workflow","credit":"MolmoSpaces · CC BY 4.0","states":[{"label":"Appearance 1","views":[["sim_ext","ours_ext_1"],["sim_wrist","ours_wrist_1"],["sim_side","ours_side_1"]]},{"label":"Appearance 2","views":[["sim_ext","ours_ext_2"],["sim_wrist","ours_wrist_2"],["sim_side","ours_side_2"]]}],"layout":"feature","tags":["Shoulder camera","Wrist camera","Side camera"],"ar":2.6087,"thumb":"media/thumbs/molmospaces_more__molmo_more_04.jpg?v=cdd90012","refs":{"dir":"media/molmo_more_04__refs/","ver":"cdd90012","sets":[{"panels":["ours_ext_1","ours_wrist_1","ours_side_1"],"title":"","refs":[{"f":"ref_00.jpg","w":640,"h":368,"kind":"scene overview"},{"f":"ref_01.jpg","w":640,"h":368,"kind":"scene overview"},{"f":"ref_02.jpg","w":640,"h":368,"kind":"scene overview"},{"f":"ref_03.jpg","w":256,"h":256,"kind":"object close-up"},{"f":"ref_04.jpg","w":256,"h":256,"kind":"object close-up"},{"f":"ref_05.jpg","w":256,"h":256,"kind":"object close-up","shows":"another object"},{"f":"ref_06.jpg","w":256,"h":256,"kind":"robot"}],"removed":[]},{"panels":["ours_ext_2","ours_wrist_2","ours_side_2"],"title":"","refs":[{"f":"ref_07.jpg","w":640,"h":368,"kind":"scene overview"},{"f":"ref_08.jpg","w":640,"h":368,"kind":"scene overview"},{"f":"ref_09.jpg","w":640,"h":368,"kind":"scene overview"},{"f":"ref_10.jpg","w":256,"h":256,"kind":"object close-up"},{"f":"ref_11.jpg","w":256,"h":256,"kind":"object close-up"},{"f":"ref_12.jpg","w":256,"h":256,"kind":"object close-up","shows":"another object"},{"f":"ref_06.jpg","w":256,"h":256,"kind":"robot"}],"removed":[]}]}},{"name":"molmo_more_05","label":"Cork","src":"media/molmo_more_05.mp4?v=09a4af7c","poster":"media/molmo_more_05.jpg?v=09a4af7c","w":1920,"h":1104,"fps":15.15,"frames":243,"panels":{"sim_ext":{"l":"Simulator","x":0,"y":0,"w":640,"h":368,"c":[0,0,640,368]},"ours_ext_1":{"l":"RobotDLSS · appearance 1","x":0,"y":368,"w":640,"h":368,"c":[0,0,640,368]},"ours_ext_2":{"l":"RobotDLSS · appearance 2","x":0,"y":736,"w":640,"h":368,"c":[0,0,640,368]},"sim_wrist":{"l":"Simulator","x":640,"y":0,"w":640,"h":368,"c":[0,0,640,368]},"ours_wrist_1":{"l":"RobotDLSS · appearance 1","x":640,"y":368,"w":640,"h":368,"c":[0,0,640,368]},"ours_wrist_2":{"l":"RobotDLSS · appearance 2","x":640,"y":736,"w":640,"h":368,"c":[0,0,640,368]},"sim_side":{"l":"Simulator","x":1280,"y":0,"w":640,"h":368,"c":[0,0,640,368]},"ours_side_1":{"l":"RobotDLSS · appearance 1","x":1280,"y":368,"w":640,"h":368,"c":[0,0,640,368]},"ours_side_2":{"l":"RobotDLSS · appearance 2","x":1280,"y":736,"w":640,"h":368,"c":[0,0,640,368]}},"desc":"MolmoSpaces episode: stand the bottle cork on its flat end. Shoulder, wrist and side cameras; two appearances drawn by the re-render workflow","credit":"MolmoSpaces · CC BY 4.0","states":[{"label":"Appearance 1","views":[["sim_ext","ours_ext_1"],["sim_wrist","ours_wrist_1"],["sim_side","ours_side_1"]]},{"label":"Appearance 2","views":[["sim_ext","ours_ext_2"],["sim_wrist","ours_wrist_2"],["sim_side","ours_side_2"]]}],"layout":"feature","tags":["Shoulder camera","Wrist camera","Side camera"],"ar":2.6087,"thumb":"media/thumbs/molmospaces_more__molmo_more_05.jpg?v=09a4af7c","refs":{"dir":"media/molmo_more_05__refs/","ver":"09a4af7c","sets":[{"panels":["ours_ext_1","ours_wrist_1","ours_side_1"],"title":"","refs":[{"f":"ref_00.jpg","w":640,"h":368,"kind":"scene overview"},{"f":"ref_00.jpg","w":640,"h":368,"kind":"scene overview"},{"f":"ref_00.jpg","w":640,"h":368,"kind":"scene overview"},{"f":"ref_01.jpg","w":256,"h":256,"kind":"object close-up"},{"f":"ref_02.jpg","w":256,"h":256,"kind":"object close-up"},{"f":"ref_03.jpg","w":256,"h":256,"kind":"object close-up","shows":"another object"},{"f":"ref_04.jpg","w":256,"h":256,"kind":"robot"}],"removed":[]},{"panels":["ours_ext_2","ours_wrist_2","ours_side_2"],"title":"","refs":[{"f":"ref_05.jpg","w":640,"h":368,"kind":"scene overview"},{"f":"ref_06.jpg","w":640,"h":368,"kind":"scene overview"},{"f":"ref_07.jpg","w":640,"h":368,"kind":"scene overview"},{"f":"ref_08.jpg","w":256,"h":256,"kind":"object close-up","shows":"another object"},{"f":"ref_09.jpg","w":256,"h":256,"kind":"object close-up"},{"f":"ref_10.jpg","w":256,"h":256,"kind":"object close-up"},{"f":"ref_04.jpg","w":256,"h":256,"kind":"robot"}],"removed":[]}]}},{"name":"molmo_more_06","label":"Lipstick","src":"media/molmo_more_06.mp4?v=68b5a5af","poster":"media/molmo_more_06.jpg?v=68b5a5af","w":1920,"h":1104,"fps":15.15,"frames":120,"panels":{"sim_ext":{"l":"Simulator","x":0,"y":0,"w":640,"h":368,"c":[0,0,640,368]},"ours_ext_1":{"l":"RobotDLSS · appearance 1","x":0,"y":368,"w":640,"h":368,"c":[0,0,640,368]},"ours_ext_2":{"l":"RobotDLSS · appearance 2","x":0,"y":736,"w":640,"h":368,"c":[0,0,640,368]},"sim_wrist":{"l":"Simulator","x":640,"y":0,"w":640,"h":368,"c":[0,0,640,368]},"ours_wrist_1":{"l":"RobotDLSS · appearance 1","x":640,"y":368,"w":640,"h":368,"c":[0,0,640,368]},"ours_wrist_2":{"l":"RobotDLSS · appearance 2","x":640,"y":736,"w":640,"h":368,"c":[0,0,640,368]},"sim_side":{"l":"Simulator","x":1280,"y":0,"w":640,"h":368,"c":[0,0,640,368]},"ours_side_1":{"l":"RobotDLSS · appearance 1","x":1280,"y":368,"w":640,"h":368,"c":[0,0,640,368]},"ours_side_2":{"l":"RobotDLSS · appearance 2","x":1280,"y":736,"w":640,"h":368,"c":[0,0,640,368]}},"desc":"MolmoSpaces episode: stand the lipstick upright on the tablet. Shoulder, wrist and side cameras; two appearances drawn by the re-render workflow","credit":"MolmoSpaces · CC BY 4.0","states":[{"label":"Appearance 1","views":[["sim_ext","ours_ext_1"],["sim_wrist","ours_wrist_1"],["sim_side","ours_side_1"]]},{"label":"Appearance 2","views":[["sim_ext","ours_ext_2"],["sim_wrist","ours_wrist_2"],["sim_side","ours_side_2"]]}],"layout":"feature","tags":["Shoulder camera","Wrist camera","Side camera"],"ar":2.6087,"thumb":"media/thumbs/molmospaces_more__molmo_more_06.jpg?v=68b5a5af","refs":{"dir":"media/molmo_more_06__refs/","ver":"68b5a5af","sets":[{"panels":["ours_ext_1","ours_wrist_1","ours_side_1"],"title":"","refs":[{"f":"ref_00.jpg","w":640,"h":368,"kind":"scene overview"},{"f":"ref_01.jpg","w":640,"h":368,"kind":"scene overview"},{"f":"ref_02.jpg","w":640,"h":368,"kind":"scene overview"},{"f":"ref_03.jpg","w":256,"h":256,"kind":"object close-up"},{"f":"ref_04.jpg","w":256,"h":256,"kind":"object close-up"},{"f":"ref_05.jpg","w":256,"h":256,"kind":"object close-up","shows":"another object"},{"f":"ref_06.jpg","w":256,"h":256,"kind":"robot"}],"removed":[]},{"panels":["ours_ext_2","ours_wrist_2","ours_side_2"],"title":"","refs":[{"f":"ref_07.jpg","w":640,"h":368,"kind":"scene overview"},{"f":"ref_08.jpg","w":640,"h":368,"kind":"scene overview"},{"f":"ref_09.jpg","w":640,"h":368,"kind":"scene overview"},{"f":"ref_10.jpg","w":256,"h":256,"kind":"object close-up"},{"f":"ref_11.jpg","w":256,"h":256,"kind":"object close-up"},{"f":"ref_12.jpg","w":256,"h":256,"kind":"object close-up","shows":"another object"},{"f":"ref_06.jpg","w":256,"h":256,"kind":"robot"}],"removed":[]}]}}],"refsOpen":false,"cycle":4,"states_title":"Appearance"}</script>
+</figure></div>
+    </div>
+  </div>
+
+  <div class="wrap sub">
+    <header class="sec-head">
+      <h2>Policy evaluation in simulation</h2>
+      <!-- source: tab/tab_simpler_body.tex (= numbers.tex simR*): Pearson r, visual matching 0.74, RobotDLSS 0.82; 9 tasks, RT-1 / RT-1-X / Octo (sec/4_experiment.tex) -->
+      <p class="lead">SIMPLER evaluates real-robot policies in simulation and tunes the look of every scene by hand. RobotDLSS replaces this manual step. Over nine tasks with RT-1, RT-1-X and Octo, simulated success rates follow the real ones at least as faithfully: Pearson <i>r</i> 0.82, against 0.74 with hand-tuned visual matching.</p>
+    </header>
+  </div>
+  <div class="wrap wide">
+    <figure class="rd" data-rd id="viewer-simpler" style="--rd-ar: 1.3333">
+  <div class="rd-rail" role="group" aria-label="Choose a clip">
+    <button type="button" class="rd-tab" data-i="0" aria-pressed="true">
+      <img src="media/thumbs/simpler__simpler_widowx.jpg?v=2fdb572f" alt="" width="64" height="40" loading="lazy" decoding="async">
+      <span>WidowX · carrot on plate</span>
+    </button>
+    <button type="button" class="rd-tab" data-i="1" aria-pressed="false">
+      <img src="media/thumbs/simpler__simpler_google.jpg?v=f6419786" alt="" width="64" height="40" loading="lazy" decoding="async">
+      <span>Google Robot · move near</span>
+    </button>
+  </div>
+  <div class="rd-frame">
+    <div class="rd-stage">
+      <noscript><img class="rd-noscript" src="media/simpler_widowx.jpg?v=2fdb572f" alt="SIMPLER WidowX, put carrot on plate: policy evaluation episode (all panels side by side; the interactive comparison needs JavaScript)" loading="lazy"></noscript>
+    </div>
+    <div class="rd-states" hidden></div>
+    <div class="rd-refs" hidden></div>
+  </div>
+  <figcaption class="rd-cap"><span class="rd-desc">SIMPLER WidowX, put carrot on plate: policy evaluation episode</span> <small class="rd-credit">Source: SIMPLER (SimplerEnv) · MIT</small></figcaption>
+  <script type="application/json">{"id":"simpler","variants":[{"name":"simpler_widowx","label":"WidowX · carrot on plate","src":"media/simpler_widowx.mp4?v=2fdb572f","poster":"media/simpler_widowx.jpg?v=2fdb572f","w":1920,"h":480,"fps":5.0,"frames":61,"panels":{"sim":{"l":"Simulator","x":0,"y":0,"w":640,"h":480,"c":[0,0,640,480]},"vm":{"l":"Visual matching","x":640,"y":0,"w":640,"h":480,"c":[0,0,640,480]},"ours":{"l":"RobotDLSS","x":1280,"y":0,"w":640,"h":480,"c":[0,0,640,480]}},"desc":"SIMPLER WidowX, put carrot on plate: policy evaluation episode","credit":"SIMPLER (SimplerEnv) · MIT","states":[{"label":"","views":[["sim","ours"]]}],"layout":"row","ar":1.3333,"thumb":"media/thumbs/simpler__simpler_widowx.jpg?v=2fdb572f","refs":{"dir":"media/simpler_widowx__refs/","ver":"2fdb572f","sets":[{"panels":["ours"],"title":"","refs":[{"f":"ref_00.jpg","w":640,"h":480,"kind":"scene overview"},{"f":"ref_01.jpg","w":203,"h":88,"kind":"object close-up","shows":"carrot"},{"f":"ref_02.jpg","w":203,"h":112,"kind":"object close-up","shows":"plate"},{"f":"ref_03.jpg","w":359,"h":230,"kind":"robot"},{"f":"ref_04.jpg","w":270,"h":241,"kind":"robot"}],"removed":[]}]}},{"name":"simpler_google","label":"Google Robot · move near","src":"media/simpler_google.mp4?v=f6419786","poster":"media/simpler_google.jpg?v=f6419786","w":1920,"h":512,"fps":3.0,"frames":81,"panels":{"sim":{"l":"Simulator","x":0,"y":0,"w":640,"h":512,"c":[0,0,640,512]},"vm":{"l":"Visual matching","x":640,"y":0,"w":640,"h":512,"c":[0,0,640,512]},"ours":{"l":"RobotDLSS","x":1280,"y":0,"w":640,"h":512,"c":[0,0,640,512]}},"desc":"SIMPLER Google Robot, move near: policy evaluation episode","credit":"SIMPLER (SimplerEnv) · MIT","states":[{"label":"","views":[["sim","ours"]]}],"layout":"row","ar":1.25,"thumb":"media/thumbs/simpler__simpler_google.jpg?v=f6419786","refs":{"dir":"media/simpler_google__refs/","ver":"f6419786","sets":[{"panels":["ours"],"title":"","refs":[{"f":"ref_00.jpg","w":320,"h":256,"kind":"scene overview"},{"f":"ref_01.jpg","w":79,"h":107,"kind":"object close-up","shows":"soda can"},{"f":"ref_02.jpg","w":63,"h":132,"kind":"object close-up","shows":"soda can"},{"f":"ref_03.jpg","w":97,"h":161,"kind":"object close-up","shows":"blue plastic bottle"},{"f":"ref_04.jpg","w":62,"h":126,"kind":"object close-up","shows":"blue plastic bottle"},{"f":"ref_05.jpg","w":87,"h":64,"kind":"object close-up","shows":"sponge"},{"f":"ref_06.jpg","w":78,"h":67,"kind":"object close-up","shows":"sponge"},{"f":"ref_07.jpg","w":52,"h":160,"kind":"robot"},{"f":"ref_08.jpg","w":126,"h":217,"kind":"robot"}],"removed":[]}]}}],"refsOpen":false}</script>
+</figure>
+  </div>
+</section>
+
+<section class="sec band" id="limitations">
+  <div class="wrap">
+    <header class="sec-head">
+      <p class="eyebrow">Limitations</p>
+      <h2>What to expect</h2>
+      <p class="lead">Three limits that we see in our own use of RobotDLSS. None of them stopped the robot experiments above.</p>
+    </header>
+    <!-- source: sec/X_suppl.tex, section "Limitations" (app:limits) -->
+    <ul class="limits">
+      <li>
+        <h3>Temporal stability</h3>
+        <p>Renders can drift slowly over hundreds of frames, mostly in background regions that are filled in without enough reference views. Current policies and VLAs have only short-term memory, and the drift stays in the background, so manipulation performance is not affected.</p>
+      </li>
+      <li>
+        <h3>Speed</h3>
+        <p>The model runs below video frame rate. This is enough to render datasets and to evaluate policies; on-policy reinforcement learning needs a large rendering budget.</p>
+      </li>
+      <li>
+        <h3>Controllability</h3>
+        <p>An object can keep its simulated look when its reference photo is very different. Paint the simulated object neutral grey: the model then follows the photo and keeps the geometry.</p>
+      </li>
+    </ul>
+  </div>
+</section>
+
+<section class="sec sec-use" id="use">
+  <div class="wrap narrow">
+    <header class="sec-head">
+      <p class="eyebrow">Get started</p>
+      <h2>Render your own simulation data</h2>
+      <p class="lead">Paste this prompt into your coding agent. It reads the quickstart and does the setup with you.</p>
+    </header>
+    <div class="agent">
+      <div class="agent-head"><span>Prompt for your coding agent</span><button type="button" class="copy">Copy</button></div>
+      <pre class="agent-text">Read https://allenai.github.io/RobotDLSS/docs/quickstart.md and follow the instructions to render my first simulated clip with RobotDLSS.</pre>
+    </div>
+  </div>
+</section>
+
+<section class="sec" id="bibtex">
+  <div class="wrap narrow cite">
+    <h2>BibTeX</h2>
+    <pre data-copy><code>@misc{zhang2027robotdlss,
+  title  = {RobotDLSS: Sim-to-Real Rendering from Reference Images},
+  author = {Zhang, Xinyu and J{\"u}lg, Tobias and Shah, Naman and Argus, Max and
+            Lee, Jason and Han, Winson and Batra, Sumeet and Tripathi, Rohun and
+            Duan, Jiafei and Fox, Dieter},
+  year   = {2027}
+}</code></pre>
+  </div>
+</section>
+</main>
+<footer class="foot">
+  <div class="foot-in">
+    <p class="foot-links">
+      <a href="docs/">Docs</a>
+      <a href="https://github.com/allenai/RobotDLSS" rel="noopener">Code</a>
+      <a href="https://huggingface.co/allenai/RobotDLSS" rel="noopener">Model</a>
+      <a href="https://huggingface.co/datasets/allenai/RobotDLSS-MolmoSpaces" rel="noopener">Data</a>
+      <a href="llms.txt">llms.txt</a>
+    </p>
+    <p>DLSS is a trademark of NVIDIA Corporation. This project is not affiliated with or endorsed by NVIDIA.</p>
+  </div>
+</footer>
+<script src="static/js/site.js?v=f3ce6ebd" defer></script>
+<script src="static/js/compare.js?v=8a8d26b5" defer></script>
+</body>
+</html>

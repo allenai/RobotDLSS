@@ -1,0 +1,364 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Troubleshooting · RobotDLSS docs</title>
+<meta name="description" content="After this page you can resolve the common install, GPU, compile, memory and Hub errors.">
+<meta name="color-scheme" content="light dark">
+<link rel="icon" href="../../static/img/favicon.ico?v=804000a5" sizes="48x48">
+<link rel="icon" href="../../static/img/favicon.svg?v=491abe92" type="image/svg+xml">
+<link rel="apple-touch-icon" href="../../static/img/apple-touch-icon.png?v=ebcd37d4">
+<script>try{var t=localStorage.getItem('rd-theme');if(t==='light'||t==='dark')document.documentElement.dataset.theme=t}catch(e){}</script>
+<link rel="stylesheet" href="../../static/css/site.css?v=fc82b238">
+<link rel="alternate" type="text/markdown" href="../troubleshooting.md" title="This page as Markdown">
+</head>
+<body class="is-docs">
+<a class="skip" href="#main">Skip to content</a>
+<header class="nav">
+  <div class="nav-in">
+    <a class="brand" href="../../" aria-label="RobotDLSS home">
+      <img class="brand-mark" src="../../static/img/logo_mark.svg?v=491abe92" width="26" height="26" alt="">
+      <span>Robot<span class="brand-dlss">DLSS</span></span>
+    </a>
+    <nav aria-label="Main">
+      <a class="nav-opt" href="../../#showcase">Showcase</a>
+      <a class="nav-opt" href="../../#applications">Applications</a>
+      <a href="../../docs/" aria-current="true">Docs</a>
+      <a href="https://github.com/allenai/RobotDLSS" rel="noopener">Code</a>
+    </nav>
+    <button type="button" class="theme" data-theme-toggle aria-label="Switch theme">
+      <svg class="i-sun" viewBox="0 0 24 24" width="18" height="18" aria-hidden="true"><circle cx="12" cy="12" r="4.2" fill="none" stroke="currentColor" stroke-width="1.8"/><path d="M12 2.5v2.5M12 19v2.5M2.5 12H5M19 12h2.5M5.3 5.3l1.8 1.8M16.9 16.9l1.8 1.8M5.3 18.7l1.8-1.8M16.9 7.1l1.8-1.8" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/></svg>
+      <svg class="i-moon" viewBox="0 0 24 24" width="18" height="18" aria-hidden="true"><path d="M20 14.2A8 8 0 0 1 9.8 4a8 8 0 1 0 10.2 10.2z" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"/></svg>
+    </button>
+  </div>
+</header>
+<main id="main">
+<div class="docs">
+  <aside class="docs-side">
+    <details class="docs-menu" open>
+      <summary>Documentation</summary>
+      <nav aria-label="Documentation">
+        <ul>
+          <li><a href="../">Documentation</a></li>
+          <li><a href="../quickstart/">Quickstart</a></li>
+          <li><a href="../inputs/">Inputs: the clip folder and the View fields</a></li>
+          <li><a href="../references/">Reference photos</a></li>
+          <li><a href="../tips/">Tips and failure modes</a></li>
+          <li><a href="../python-api/">Python API</a></li>
+          <li><a href="../cli/">Command line</a></li>
+          <li><a href="../data/">The RobotDLSS-MolmoSpaces dataset</a></li>
+          <li><a href="../rerender/">Re-render a MuJoCo dataset</a></li>
+          <li><a href="../troubleshooting/" aria-current="page">Troubleshooting</a></li>
+        </ul>
+        <p class="docs-side-foot"><a href="../../llms.txt">llms.txt</a> · <a href="../../llms-full.txt">llms-full.txt</a></p>
+      </nav>
+    </details>
+  </aside>
+
+  <article class="docs-main">
+    <div class="docs-tools">
+      <button type="button" class="tool" data-copy-md="../troubleshooting.md">Copy page as Markdown</button>
+      <a class="tool" href="../troubleshooting.md">View as Markdown</a>
+    </div>
+    <h1>Troubleshooting</h1>
+    <div class="prose">
+<p>After this page you can resolve the common install, GPU, compile, memory and Hub errors.</p>
+<p>Start with:</p>
+<pre><code class="language-bash">python -m robotdlss info
+nvidia-smi --query-gpu=name,memory.total,memory.used,driver_version --format=csv
+</code></pre>
+<p>Wrong-looking output without an error is covered in <a href="../tips/">tips.md</a> and the symptom table of
+<a href="../inputs/#symptoms-and-causes">inputs.md</a>.</p>
+<h2 id="install">Install <a class="header-anchor" href="#install">#</a></h2>
+<div class="table-wrap"><table>
+<thead>
+<tr>
+<th>error or symptom</th>
+<th>cause and fix</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>robotdlss: command not found</code></td>
+<td>the virtual environment is not active, or the package is not installed. <code>source .venv/bin/activate</code>, or use <code>python -m robotdlss</code></td>
+</tr>
+<tr>
+<td><code>ModuleNotFoundError: No module named 'robotdlss'</code></td>
+<td>run <code>uv pip install -e &quot;.[video]&quot;</code> from the repository root, inside the environment</td>
+</tr>
+<tr>
+<td><code>info</code> prints <code>torch is not installed</code></td>
+<td><code>uv pip install torch==2.13.0 --index-url https://download.pytorch.org/whl/cu129</code></td>
+</tr>
+<tr>
+<td><code>info</code> prints <code>cuda available False</code></td>
+<td>CPU-only torch build, no GPU, or a driver problem. Reinstall torch from the <code>cu129</code> index; check <code>nvidia-smi</code></td>
+</tr>
+<tr>
+<td><code>info</code> prints <code>&lt;package&gt;: not installed</code> for <code>diffusers</code>, <code>transformers</code>, <code>peft</code> or <code>safetensors</code></td>
+<td>incomplete install: <code>uv pip install -e &quot;.[video]&quot;</code> again</td>
+</tr>
+<tr>
+<td><code>info</code> prints <code>triton: not installed</code></td>
+<td>Triton comes with the Linux CUDA builds of torch and is needed for <code>speed=&quot;fast&quot;</code> only. Reinstall torch from the <code>cu129</code> index, or use <code>balanced</code></td>
+</tr>
+<tr>
+<td><code>info</code> prints <code>av: not installed</code></td>
+<td>optional; without it results are written as PNG frames instead of mp4. Install the extra: <code>uv pip install -e &quot;.[video]&quot;</code>, or <code>uv pip install av</code></td>
+</tr>
+<tr>
+<td>errors inside <code>transformers</code> after an upgrade, or <code>info</code> shows transformers 5.x</td>
+<td>transformers below 5 is required for now: <code>uv pip install &quot;transformers&gt;=4.57,&lt;5&quot;</code></td>
+</tr>
+<tr>
+<td><code>git</code> asks for a password or fails with <code>Repository not found</code> during <code>uv pip install &quot;robotdlss[video] @ git+https://...&quot;</code></td>
+<td>a typo in the URL: it is <code>https://github.com/allenai/RobotDLSS</code>. Without git access from this machine, clone or download the repository elsewhere and install from the folder</td>
+</tr>
+<tr>
+<td><code>ImportError: libGL.so.1</code> when importing <code>cv2</code></td>
+<td>another package installed the non-headless OpenCV over the headless one: <code>uv pip uninstall opencv-python &amp;&amp; uv pip install --reinstall opencv-python-headless</code></td>
+</tr>
+</tbody>
+</table></div>
+<p>Tested versions: Python 3.12, torch 2.13.0 (<code>cu129</code>), triton 3.7.1, diffusers 0.39.0, transformers 4.57.6,
+peft 0.21.0. The package accepts Python 3.10 or newer and torch 2.6 or newer; when something fails inside these
+libraries, try the tested versions first.</p>
+<h2 id="hub-access-and-downloads">Hub access and downloads <a class="header-anchor" href="#hub-access-and-downloads">#</a></h2>
+<div class="table-wrap"><table>
+<thead>
+<tr>
+<th>error pattern</th>
+<th>cause and fix</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>401 Client Error</code>, <code>RepositoryNotFoundError</code> or <code>Repository Not Found</code> for <code>allenai/RobotDLSS</code></td>
+<td>a typo in the repository id, or an invalid or expired token: the repositories are public and need no login, but a bad token is still sent. <code>unset HF_TOKEN</code> or run <code>hf auth logout</code>, then retry</td>
+</tr>
+<tr>
+<td><code>GatedRepoError</code> or <code>403</code> for <code>black-forest-labs/FLUX.2-klein-4B</code></td>
+<td>open the model page on the Hub with the same account and accept its terms</td>
+</tr>
+<tr>
+<td><code>FileNotFoundError: RobotDLSS model files not found: [...]</code></td>
+<td><code>--model</code> / <code>model=</code> is a local folder without <code>config.json</code> and <code>model.safetensors</code></td>
+</tr>
+<tr>
+<td><code>FileNotFoundError: &lt;folder&gt;: no transformer/ folder (expected a diffusers layout of FLUX.2 [klein] 4B)</code></td>
+<td><code>--flux</code> / <code>flux=</code> is a local folder that is not the diffusers layout; it needs <code>transformer/</code>, <code>vae/</code>, <code>scheduler/</code></td>
+</tr>
+<tr>
+<td>download stalls or the disk fills up</td>
+<td>about 13 GB go to the Hugging Face cache; <code>robotdlss info</code> prints the folder. Set <code>HF_HOME=/path/with/space</code> before the first run</td>
+</tr>
+<tr>
+<td><code>examples/lab_clip</code> does not exist</td>
+<td>the example clip is not in the git repository: <code>hf download allenai/RobotDLSS examples/lab_clip.tar --local-dir .</code> then <code>tar xf examples/lab_clip.tar -C examples/</code></td>
+</tr>
+<tr>
+<td>no network on the GPU machine</td>
+<td>download elsewhere and pass local folders (<a href="../python-api/#robotdlsshub">python-api.md</a>)</td>
+</tr>
+</tbody>
+</table></div>
+<p>Never paste a token into a chat or commit it to a file. <code>hf auth login</code> stores it for you.</p>
+<h2 id="loading-the-weights">Loading the weights <a class="header-anchor" href="#loading-the-weights">#</a></h2>
+<div class="table-wrap"><table>
+<thead>
+<tr>
+<th>error pattern</th>
+<th>cause and fix</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>RuntimeError: weights do not match the model: N missing / M unexpected keys, e.g. ...</code></td>
+<td>code and weights are from different releases, for example a package older than 0.2.0 with the current weights (the unexpected keys start with <code>generator.mem_</code>, the long-term memory). Update the repository (<code>git pull</code>, then <code>pip install -e .</code>) and do not pin an old <code>revision</code></td>
+</tr>
+<tr>
+<td><code>RuntimeError: conditioning tokens (...) do not fit the head (...)</code></td>
+<td>same cause</td>
+</tr>
+<tr>
+<td><code>ValueError: speed 'x': one of ('fast', 'balanced', 'exact', 'reference')</code></td>
+<td>typo in <code>speed</code></td>
+</tr>
+</tbody>
+</table></div>
+<h2 id="gpu-and-compilation">GPU and compilation <a class="header-anchor" href="#gpu-and-compilation">#</a></h2>
+<div class="table-wrap"><table>
+<thead>
+<tr>
+<th>error or symptom</th>
+<th>cause and fix</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>the first clip takes minutes with <code>speed=&quot;fast&quot;</code></td>
+<td>expected: <code>torch.compile</code> (about 3 minutes for the example clip). Compilation runs on the CPU: on a machine whose CPUs are busy with other jobs it took 30 minutes in our tests. Use <code>speed=&quot;balanced&quot;</code> for tests, and reserve CPU cores for the job on shared clusters</td>
+</tr>
+<tr>
+<td>every clip takes minutes with <code>fast</code></td>
+<td>each clip has a new layout (size, number of cameras, references, length). Keep them fixed (<a href="../tips/#batch-rendering-with-speedfast">tips.md</a>), or use <code>balanced</code></td>
+</tr>
+<tr>
+<td><code>fast</code> becomes slow after a few clips with different layouts (torch may print recompilation warnings)</td>
+<td>the per-process limit of compiled variants is reached. One layout per process</td>
+</tr>
+<tr>
+<td><code>RuntimeError: CUDA error: device kernel image is invalid</code> on a Blackwell GPU</td>
+<td>NVIDIA driver older than 580 with a CUDA 13 assembler. The package pins Triton's bundled CUDA 12 <code>ptxas</code> automatically (log line <code>[robotdlss] Triton ptxas pinned to ...</code>). If the line is missing, set <code>TRITON_PTXAS_BLACKWELL_PATH</code> to <code>&lt;site-packages&gt;/triton/backends/nvidia/bin/ptxas</code>, and set <code>TORCH_DISABLE_NATIVE_JIT=1</code></td>
+</tr>
+<tr>
+<td>compilation fails or hangs in <code>torch.compile</code> / Triton</td>
+<td>run with <code>speed=&quot;balanced&quot;</code> to confirm the rest works; then check the torch and triton versions</td>
+</tr>
+<tr>
+<td>results differ slightly between GPUs or between <code>fast</code> and <code>reference</code></td>
+<td>expected: about 54 dB PSNR or more between paths on short clips, about 45 dB after several hundred streamed frames; not bit-identical across GPU models</td>
+</tr>
+</tbody>
+</table></div>
+<h2 id="memory">Memory <a class="header-anchor" href="#memory">#</a></h2>
+<div class="table-wrap"><table>
+<thead>
+<tr>
+<th>error or symptom</th>
+<th>cause and fix</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>torch.OutOfMemoryError: CUDA out of memory</code></td>
+<td>one camera at 448 x 256 needs about 17 GiB. Lower <code>short_side</code>, render fewer cameras per call, free the GPU (<code>nvidia-smi</code>), or use a larger GPU</td>
+</tr>
+<tr>
+<td>out of memory only at <code>short_side=512</code> or with 3 cameras</td>
+<td>expected on 24 GB cards; use 256 or 384, or split the cameras</td>
+</tr>
+<tr>
+<td>the process is killed while loading a clip (host memory)</td>
+<td>the whole clip is held in RAM. Use a machine with more RAM, or split the episode into shorter clips (each clip then starts with an empty long-term memory) or use <code>--max-frames</code></td>
+</tr>
+</tbody>
+</table></div>
+<h2 id="clip-folder-and-references">Clip folder and references <a class="header-anchor" href="#clip-folder-and-references">#</a></h2>
+<div class="table-wrap"><table>
+<thead>
+<tr>
+<th>error pattern</th>
+<th>cause and fix</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>ValueError: .../clip.json: format must be 'robotdlss-clip-v1', got ...</code></td>
+<td>set <code>&quot;format&quot;: &quot;robotdlss-clip-v1&quot;</code></td>
+</tr>
+<tr>
+<td><code>FileNotFoundError: .../cameras/&lt;name&gt;: neither rgb/ nor rgb.mp4</code></td>
+<td>the camera name in <code>clip.json</code> has no folder, or the folder has no frames</td>
+</tr>
+<tr>
+<td><code>FileNotFoundError: .../rgb: no png / jpg frames</code></td>
+<td>wrong extension or empty folder</td>
+</tr>
+<tr>
+<td><code>ValueError: camera X: N frames, the first camera has T</code></td>
+<td>all cameras need the same number of frames</td>
+</tr>
+<tr>
+<td><code>ValueError: all views of one render call must have the same number of frames</code></td>
+<td>the same, in Python</td>
+</tr>
+<tr>
+<td><code>ValueError: view names must be unique: [...]</code></td>
+<td>give every <code>View</code> its own <code>name</code></td>
+</tr>
+<tr>
+<td><code>ValueError: cam_to_world must be (4, 4) or (T, 4, 4), got ...</code></td>
+<td>wrong pose array shape, or a pose array with another length than the frames</td>
+</tr>
+<tr>
+<td><code>ValueError: convention 'x': 'opencv' or 'opengl'</code></td>
+<td>fix <code>convention</code> in <code>clip.json</code> or in the call</td>
+</tr>
+<tr>
+<td><code>ValueError: a camera_of photo must have the camera's aspect: ...</code> during <code>render</code></td>
+<td>crop the photo to the camera's aspect ratio (within 1 %); <code>robotdlss check &lt;clip&gt;</code> reports it as a <code>PROBLEM</code> beforehand</td>
+</tr>
+<tr>
+<td>an aligned photo has no effect, no error</td>
+<td>its <code>camera_of</code> names a camera that is not in this call, or a moving camera, so it is used as a scene overview. See <code>refs_without_their_camera</code> in <code>render_info.json</code>; fix the name or the camera's <code>static</code> flag</td>
+</tr>
+<tr>
+<td><code>ValueError: camera X: instance ids must be in 0..255, got ...</code> from <code>save_clip</code></td>
+<td>map the simulator's ids to 0, 1, 10..254, 255 before saving (<a href="../inputs/#instance-ids">inputs.md</a>)</td>
+</tr>
+<tr>
+<td><code>KeyError: 'kind'</code> or <code>KeyError: 'file'</code></td>
+<td>every entry of <code>refs.json</code> needs <code>file</code> and <code>kind</code></td>
+</tr>
+<tr>
+<td><code>TypeError: render_clip takes [...] from the clip folder; do not pass them</code></td>
+<td><code>times</code>, <code>convention</code> and <code>return_info</code> come from <code>clip.json</code>; remove them from the <code>render_clip</code> call</td>
+</tr>
+<tr>
+<td><code>robotdlss render</code> stops with <code>fix the problems above</code></td>
+<td>run <code>robotdlss check &lt;clip&gt;</code> and fix every <code>PROBLEM</code> (<a href="../cli/#robotdlss-check">cli.md</a>)</td>
+</tr>
+</tbody>
+</table></div>
+<h2 id="still-stuck">Still stuck <a class="header-anchor" href="#still-stuck">#</a></h2>
+<p>Collect this before opening an issue: the output of <code>python -m robotdlss info</code>, the output of
+<code>robotdlss check &lt;clip&gt;</code>, <code>check.jpg</code>, <code>render_info.json</code>, the full error text, and one input frame with the matching
+output frame.</p>
+
+    </div>
+    <nav class="docs-pager" aria-label="Previous and next page">
+<a class="prev" href="../rerender/"><span>Previous</span>Re-render a MuJoCo dataset</a>    </nav>
+  </article>
+
+  <aside class="docs-toc" aria-label="On this page">
+    <p>On this page</p>
+    <ul>
+      <li><a href="#install">Install</a>
+      </li>
+      <li><a href="#hub-access-and-downloads">Hub access and downloads</a>
+      </li>
+      <li><a href="#loading-the-weights">Loading the weights</a>
+      </li>
+      <li><a href="#gpu-and-compilation">GPU and compilation</a>
+      </li>
+      <li><a href="#memory">Memory</a>
+      </li>
+      <li><a href="#clip-folder-and-references">Clip folder and references</a>
+      </li>
+      <li><a href="#still-stuck">Still stuck</a>
+      </li>
+    </ul>
+  </aside>
+</div>
+</main>
+<footer class="foot">
+  <div class="foot-in">
+    <p class="foot-links">
+      <a href="../../docs/">Docs</a>
+      <a href="https://github.com/allenai/RobotDLSS" rel="noopener">Code</a>
+      <a href="https://huggingface.co/allenai/RobotDLSS" rel="noopener">Model</a>
+      <a href="https://huggingface.co/datasets/allenai/RobotDLSS-MolmoSpaces" rel="noopener">Data</a>
+      <a href="../../llms.txt">llms.txt</a>
+    </p>
+    <p>DLSS is a trademark of NVIDIA Corporation. This project is not affiliated with or endorsed by NVIDIA.</p>
+  </div>
+</footer>
+<script src="../../static/js/site.js?v=f3ce6ebd" defer></script>
+<script>
+  /* the docs menu is a <details>: open on wide screens, collapsed on phones */
+  (function () { var d = document.querySelector('.docs-menu'); if (d && window.matchMedia('(max-width: 900px)').matches) d.removeAttribute('open'); })();
+</script>
+</body>
+</html>

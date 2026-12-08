@@ -1,0 +1,2067 @@
+# Quickstart
+
+After this page you have rendered the bundled example clip and one clip of your own simulated data.
+
+Two ways: [with a coding agent](#with-a-coding-agent) or [by hand](#by-hand). Both use the same commands.
+
+## With a coding agent
+
+Give your agent (Claude Code or similar) this prompt, from the root of this repository:
+
+```text
+Read docs/quickstart.md in this repository and follow the instructions to render my first simulated clip with RobotDLSS.
+```
+
+The rest of this section is written for the agent. Execute the steps in order. Do not skip the checks.
+
+1. **Check the machine.**
+
+   ```bash
+   nvidia-smi --query-gpu=name,memory.total,memory.used,driver_version --format=csv
+   python3 --version
+   uv --version
+   ```
+
+   Needed: one NVIDIA GPU with at least 17 GiB of free memory (a 24 GB card or larger recommended), Linux, Python 3.10 or newer
+   (3.12 is the tested version). If there is no GPU on this machine, stop and ask the user where GPU jobs run. Steps 7
+   to 10 need no GPU and can be done first.
+
+2. **Install.** From the repository root:
+
+   ```bash
+   uv venv --python 3.12
+   source .venv/bin/activate
+   uv pip install torch==2.13.0 --index-url https://download.pytorch.org/whl/cu129
+   uv pip install -e ".[video]"
+   ```
+
+   Without `uv`: `python3 -m venv .venv && source .venv/bin/activate`, then the same two installs with `pip`.
+   The extra `video` adds PyAV for mp4 output. If the user's project already has an environment with torch 2.6 or
+   newer, install into it instead: `uv pip install -e ".[video]"` from this folder, or
+   `uv pip install "robotdlss[video] @ git+https://github.com/allenai/RobotDLSS"`.
+
+3. **Hub access.** Nothing to do: the RobotDLSS weights and FLUX.2 [klein] 4B are public on the Hugging Face Hub and
+   download on first use without a login. If the user wants a token (for higher download limits), they run
+   `hf auth login` in their own terminal. Never ask the user to paste a token into the chat, and never write a token
+   into a file.
+
+4. **Check the installation.**
+
+   ```bash
+   python -m robotdlss info
+   ```
+
+   Expected: a `robotdlss 0.2.0` line, `torch 2.13... cuda available True`, a `gpu ...` line, the folder where
+   model files are cached, and a version for `diffusers`, `transformers`, `peft`, `safetensors`, `triton` and `av`.
+   The transformers version must be below 5. If a line says `not installed`, see
+   [troubleshooting.md](https://allenai.github.io/RobotDLSS/docs/troubleshooting.md). Confirm that the cache folder has about 13 GB of free space.
+
+5. **Download and render the example clip.** The clip is not in the git repository; it is stored in the model
+   repository on the Hub.
+
+   ```bash
+   hf download allenai/RobotDLSS examples/lab_clip.tar --local-dir .
+   tar xf examples/lab_clip.tar -C examples/
+   python -m robotdlss check examples/lab_clip
+   python -m robotdlss render examples/lab_clip --out out/lab_clip --speed balanced --png
+   ```
+
+   `examples/lab_clip/` holds 3 cameras (`front`, `side`, `gripper`), 32 frames at 25 fps, 896 x 512, and 8
+   references, among them aligned photos for the two static cameras; its poses use the OpenCV convention. The output
+   is 448 x 256 per camera.
+
+   The first run downloads about 13 GB of model files (RobotDLSS weights, about 4.8 GB; FLUX.2 [klein] 4B transformer
+   and VAE, about 8 GB). Use `--speed balanced` here: it warms up in seconds. The default `fast` compiles for a few
+   minutes on the first clip and only pays off for batch rendering.
+
+6. **Look at the output.** `--png` wrote `out/lab_clip/<camera>/000000.png ...` and `out/lab_clip/render_info.json`.
+   Open the first and the last PNG of every camera and the matching input frames
+   `examples/lab_clip/cameras/<camera>/rgb/`. Confirm: same layout as the input, and appearance taken from the photos
+   in `examples/lab_clip/refs/`. The frames of this clip have a flat grey band along some edges (the widest is on the
+   right and at the bottom of `front`). Those pixels are outside the real camera image that the scene was calibrated
+   to: the input is grey there (id 255, no depth), the aligned photos are grey there, and the output keeps the band.
+   Inside the band there must be no other grey or black regions. Then read `examples/lab_clip/clip.json` and
+   `examples/lab_clip/refs/refs.json`: they are the templates for the next steps.
+
+7. **Find out what the user's simulator can export.** Read the user's code before asking questions. You need, per
+   camera and per frame: RGB (required), depth, instance segmentation, camera pose and focal length (all optional, all
+   strongly recommended). The rules are in [inputs.md](https://allenai.github.io/RobotDLSS/docs/inputs.md), with recipes for MuJoCo, Isaac Lab and ManiSkill.
+   For MuJoCo, start from [`examples/export_mujoco.py`](https://github.com/allenai/RobotDLSS/blob/main/examples/export_mujoco.py).
+
+8. **Export one short episode** (30 to 100 frames, all cameras of the episode) to a clip folder `my_clip/` as
+   described in [inputs.md](https://allenai.github.io/RobotDLSS/docs/inputs.md). Use `robotdlss.save_clip`.
+
+9. **Prepare the references** in `my_clip/refs/` as described in [references.md](https://allenai.github.io/RobotDLSS/docs/references.md). Reference photos of
+   the real scene, robot and objects can only come from the user: ask for them once, with the list of what is needed
+   (one photo of the empty workspace per static camera, one close-up per object, one or two close-ups of the robot).
+   Label them with masks and the same instance ids as the simulated frames, and write `refs.json`.
+
+10. **Check the clip.**
+
+    ```bash
+    python -m robotdlss check my_clip
+    ```
+
+    Fix every line that starts with `PROBLEM`. Read every `note` line and decide whether it is intended. Then open
+    `my_clip/check.jpg`: the top row is frame 0 of every camera with the instance outlines and id numbers, the rows
+    below are the references with their outlines. Confirm that outlines sit on the robot and the objects, and that
+    the same object carries the same number in the simulated frame and in the references.
+    Also run the camera check of [inputs.md](https://allenai.github.io/RobotDLSS/docs/inputs.md#verify-the-camera): a wrong axis convention does not raise an
+    error and `check` cannot see it.
+
+11. **Render a short test, look, then render everything.**
+
+    ```bash
+    python -m robotdlss render my_clip --out out/my_clip_test --speed balanced --max-frames 16 --png
+    python -m robotdlss render my_clip --out out/my_clip --speed balanced
+    ```
+
+    Compare input and output frame by frame. Use the symptom table in [tips.md](https://allenai.github.io/RobotDLSS/docs/tips.md) when something looks wrong.
+    Read `out/my_clip/render_info.json`: `refs_used` must list your references; `aligned` must list the photos you
+    marked with `camera_of`, and none of them may appear under `refs_without_their_camera`; `infill_share` must be
+    close to the share of the picture that your simulator does not model (0 when it models everything).
+
+12. **Report to the user.** Show a side-by-side of input and output (snippet in
+    [tips.md](https://allenai.github.io/RobotDLSS/docs/tips.md#judge-the-output-quickly)), list what you assumed (camera convention, id assignment, which
+    references were used), and state what would improve the result (for example a missing object close-up). For
+    more than a few clips, switch to `speed="fast"` and follow the batch rules in
+    [tips.md](https://allenai.github.io/RobotDLSS/docs/tips.md#batch-rendering-with-speedfast).
+
+## By hand
+
+1. Install.
+
+   ```bash
+   git clone https://github.com/allenai/RobotDLSS.git
+   cd RobotDLSS
+   uv venv --python 3.12
+   source .venv/bin/activate
+   uv pip install torch==2.13.0 --index-url https://download.pytorch.org/whl/cu129
+   uv pip install -e ".[video]"
+   python -m robotdlss info
+   ```
+
+2. Download the example clip from the model repository, render it and watch `out/lab_clip/front.mp4`,
+   `side.mp4` and `gripper.mp4`.
+
+   ```bash
+   hf download allenai/RobotDLSS examples/lab_clip.tar --local-dir .
+   tar xf examples/lab_clip.tar -C examples/
+   robotdlss render examples/lab_clip --out out/lab_clip --speed balanced
+   ```
+
+3. Put your own episode into a clip folder. The layout:
+
+   ```text
+   my_clip/
+     clip.json
+     cameras/<name>/rgb/000000.png, 000001.png, ...
+     cameras/<name>/depth.npz         key "depth"  (T, H, W) float32, metres
+     cameras/<name>/ids.npz           key "ids"    (T, H, W) uint8
+     cameras/<name>/cam_to_world.npy  (4, 4) or (T, 4, 4)
+     refs/refs.json + photos, masks, id maps
+   ```
+
+   Details and exporters: [inputs.md](https://allenai.github.io/RobotDLSS/docs/inputs.md). Reference photos: [references.md](https://allenai.github.io/RobotDLSS/docs/references.md).
+
+4. Check, look at `my_clip/check.jpg`, render.
+
+   ```bash
+   robotdlss check my_clip
+   robotdlss render my_clip --out out/my_clip --speed balanced
+   ```
+
+5. The same from Python, without a clip folder:
+
+   ```python
+   from robotdlss import RobotDLSS, View, save_outputs
+
+   model = RobotDLSS.from_pretrained(speed="balanced")
+   views = [View(rgb=rgb, depth=depth, ids=ids, focal=fx, cam_to_world=c2w, static=True, name="front")]
+   out, info = model.render(views, references="my_clip/refs", fps=15, convention="opengl", return_info=True)
+   save_outputs(out, "out/my_clip", fps=15, info=info)
+   ```
+
+   Every parameter: [python-api.md](https://allenai.github.io/RobotDLSS/docs/python-api.md).
+
+## Next
+
+- Results look wrong: [tips.md](https://allenai.github.io/RobotDLSS/docs/tips.md).
+- Errors: [troubleshooting.md](https://allenai.github.io/RobotDLSS/docs/troubleshooting.md).
+- Thousands of episodes: [tips.md](https://allenai.github.io/RobotDLSS/docs/tips.md#batch-rendering-with-speedfast).
+- Long episodes (tens of seconds and more): [tips.md](https://allenai.github.io/RobotDLSS/docs/tips.md#long-clips).
+- A whole MuJoCo dataset in the MolmoSpaces layout: [rerender.md](https://allenai.github.io/RobotDLSS/docs/rerender.md).
+
+---
+
+# Inputs: the clip folder and the `View` fields
+
+After this page you can export one simulated episode from your simulator in the format RobotDLSS reads, and verify it.
+
+One *clip* is one episode: 1 to 5 cameras with the same number of frames, plus one set of reference photos
+([references.md](https://allenai.github.io/RobotDLSS/docs/references.md)). Give it either as a folder on disk or as `robotdlss.View` objects in Python.
+Both carry the same fields.
+
+## What each camera provides
+
+| field | shape, dtype, unit | required | rule |
+|---|---|---|---|
+| `rgb` | `(T, H, W, 3)` uint8 | yes | the simulator's colour render; any renderer, any look |
+| `depth` | `(T, H, W)` float, metres | recommended | planar depth: distance along the optical axis (z), not along the ray; `0`, `inf` or `nan` = no hit |
+| `ids` | `(T, H, W)` uint8 | recommended | instance ids, see [Instance ids](#instance-ids) |
+| `normal` | `(T, H, W, 3)` float, unit vectors | no | camera-space surface normals in the clip's axis convention; computed from `depth` when missing; ignored without `depth` |
+| `focal` | float, pixels | recommended | focal length in pixels of the given `W x H` image; without it a 60 degree horizontal field of view is assumed |
+| `cam_to_world` | `(4, 4)` or `(T, 4, 4)` float | recommended | camera-to-world matrix, translation in metres; see [Cameras](#cameras). Leaving it out is supported ([Without camera poses](#without-camera-poses)) |
+| `static` | bool | yes | `True` when the camera does not move during the clip |
+| `name` | str | yes | unique camera name; references point to it with `camera_of` |
+
+Camera model: ideal pinhole, square pixels (`fx = fy = focal`), principal point at the image centre, no distortion.
+There is no `cx`, `cy` or `fy` input. If your camera differs, crop or resample the images (and depth and ids, with
+nearest-neighbour sampling) to a centred pinhole first.
+
+All frames of one camera have the same size. Different cameras may have different sizes and aspect ratios.
+
+## The clip folder
+
+```text
+my_clip/
+  clip.json
+  cameras/<name>/rgb/000000.png, 000001.png, ...     (or cameras/<name>/rgb.mp4)
+  cameras/<name>/depth.npz        key "depth"   (T, H, W) float16 / float32, metres        [optional]
+  cameras/<name>/ids.npz          key "ids"     (T, H, W) uint8                            [optional]
+  cameras/<name>/normal.npz       key "normal"  (T, H, W, 3) float16 / float32             [optional]
+  cameras/<name>/cam_to_world.npy (4, 4) or (T, 4, 4)                                      [optional]
+  refs/refs.json + the reference photos, masks and id maps
+```
+
+`clip.json`:
+
+```json
+{
+  "format": "robotdlss-clip-v1",
+  "fps": 15.0,
+  "convention": "opengl",
+  "cameras": [
+    {"name": "front", "static": true, "focal": 611.2},
+    {"name": "wrist", "static": false, "focal": 462.0}
+  ]
+}
+```
+
+| key | meaning |
+|---|---|
+| `format` | must be exactly `"robotdlss-clip-v1"` |
+| `fps` | frame rate of the stored frames, in Hz (default 10 when missing) |
+| `convention` | `"opencv"` (default) or `"opengl"`: the axis convention of every `cam_to_world.npy` and `normal.npz` of this clip |
+| `cameras` | list, in render order; each entry has `name`, `static` (default false) and `focal` (pixels; may be null) |
+| `times` | optional list of `T` frame times in seconds (default: frame index / `fps`); use it for uneven frame spacing |
+
+Rules of the loader:
+
+- RGB frames are read from `rgb/` in sorted file-name order (`.png`, `.jpg`, `.jpeg`). Zero-pad the numbers.
+  When `rgb/` is absent, `rgb.mp4` is read. Prefer PNG: video compression changes the input.
+- The first camera in `clip.json` defines `T`. Every other camera must have the same number of frames.
+- `.npz` arrays are read from the named key and cut to the first `T` frames.
+- Write `depth.npz` as float32. float16 has a resolution of about 2 mm at 3 m.
+
+Write the folder with `robotdlss.save_clip` rather than by hand:
+
+```python
+from robotdlss import View, save_clip
+
+views = [
+    View(rgb=rgb_front, depth=depth_front, ids=ids_front, focal=611.2, cam_to_world=c2w_front, static=True, name="front"),
+    View(rgb=rgb_wrist, depth=depth_wrist, ids=ids_wrist, focal=462.0, cam_to_world=c2w_wrist, static=False, name="wrist"),
+]
+save_clip("my_clip", views, fps=15, convention="opengl", refs_from="my_refs")   # refs_from: folder with refs.json
+```
+
+`save_clip` raises `ValueError` when `ids` holds values outside `0..255`: map the simulator's ids to the table below
+first. For uneven frame spacing pass `times=<seconds per frame>`; it is stored in `clip.json`.
+
+## Instance ids
+
+| id | meaning |
+|---|---|
+| `0` | modelled background: table, walls, floor, fixed furniture |
+| `1` | the robot: every link, gripper included; all robots share id 1 |
+| `2`..`9` | reserved; do not use |
+| `10`..`254` | objects: one id per object, constant over the clip |
+| `255` | unknown: pixels the simulator does not model, or that you cannot label |
+
+The ids connect the simulated frames to the references: object 10 in `ids` takes its appearance from the reference
+photos labelled 10. Use the same number in both places.
+
+Without `ids`, references are matched by image content only. That works for simple scenes and fails when two objects
+look alike in the simulator.
+
+### In-fill
+
+A pixel with invalid depth (`0`, `inf`, `nan`) and id `255` is an in-fill pixel: the model paints it from the
+references instead of translating the simulated colour. Use this for background that the simulator does not model.
+
+- It needs a reference that shows that background, best a photo taken from the same static camera
+  ([references.md](https://allenai.github.io/RobotDLSS/docs/references.md#the-aligned-frame-camera_of)).
+- Paint in-fill pixels flat mid-grey `(128, 128, 128)` in `rgb`. This is the form the model saw most often.
+- In-fill applies only to views that have `depth`. A view without depth is never marked as in-fill, because
+  nothing tells modelled from unmodelled pixels.
+- `infill=False` (command line: `--no-infill`) turns in-fill off for the whole call.
+- `render_info.json` reports the in-fill share per camera as `infill_share`.
+
+## Cameras
+
+`cam_to_world` maps camera coordinates to world coordinates: `X_world = R @ X_cam + t`, with `R` the upper-left 3 x 3
+block and `t` the last column, in metres. The axis convention is declared once per clip:
+
+| `convention` | camera axes | typical source |
+|---|---|---|
+| `"opencv"` (default) | +x right, +y down, +z forward (into the scene) | OpenCV, ROS optical frames, COLMAP |
+| `"opengl"` | +x right, +y up, the camera looks along -z | MuJoCo `cam_xpos` / `cam_xmat`, OpenGL, Blender, USD |
+
+The package converts internally. The world frame is arbitrary: only the relative poses between the cameras, and over
+time, matter. Consequences:
+
+- Several cameras: all poses must be in the same world frame.
+- A moving camera needs one pose per frame, `(T, 4, 4)`.
+- Unknown poses: leave `cam_to_world` out. Never pass a guessed pose.
+
+### Without camera poses
+
+Rendering without `cam_to_world` is supported. It is a weaker mode:
+
+| camera | what it still has | what is lost |
+|---|---|---|
+| static, no pose | its intrinsics (`focal`) and its aligned frame: a `camera_of` photo is still used | ray geometry between this camera and the other cameras, and between this camera and references of other viewpoints; matching falls back to image content and instance ids |
+| moving, no pose | nothing camera-related | the same, plus the camera's own motion; it cannot have an aligned frame in any case |
+
+Depth, ids and the aligned frame matter more than poses. A single static camera with depth, ids and an aligned
+frame loses little. Several cameras without poses agree less with each other on colours and textures.
+
+**A wrong convention does not raise an error.** The picture still renders; consistency between cameras and the use of
+reference photos with cameras get weaker. Always run the check below.
+
+### Verify the camera
+
+Project a world point whose position you know (an object's centre, the robot base) into frame 0 and compare with the
+image and the depth. This one test covers the axis convention, the focal length, the depth unit and planar versus
+ray depth.
+
+```python
+import numpy as np
+
+def project(p_world, cam_to_world, focal, W, H, convention):
+    """World point (3,) -> pixel column u, pixel row v, planar depth z in metres."""
+    x, y, z = (np.linalg.inv(cam_to_world) @ np.append(p_world, 1.0))[:3]
+    if convention == "opengl":          # +y up, looking along -z  ->  +y down, +z forward
+        y, z = -y, -z
+    return focal * x / z + (W - 1) / 2, focal * y / z + (H - 1) / 2, z
+
+u, v, z = project(object_position_world, c2w[0], focal, W, H, convention="opengl")
+print(u, v, z, depth[0, int(round(v)), int(round(u))], ids[0, int(round(v)), int(round(u))])
+```
+
+Pass when: `z > 0`; `(u, v)` lies inside the image and on the object in `rgb[0]`; `ids` at that pixel is the object's
+id; `depth` at that pixel is smaller than `z` by less than the object's size (the surface is in front of the centre).
+Repeat with a point far from the image centre: planar and ray depth differ most there.
+
+Quick sanity checks without a known point:
+
+- Forward axis: `forward = c2w[:3, 2]` for `"opencv"`, `-c2w[:3, 2]` for `"opengl"`. The vector from the camera
+  position `c2w[:3, 3]` to the scene centre must have a positive dot product with `forward`.
+- Up axis: for an upright camera, `-c2w[:3, 1]` (`"opencv"`) or `c2w[:3, 1]` (`"opengl"`) has a positive dot
+  product with the world's up direction.
+- Two cameras: unproject both depth maps to world points; the table plane must coincide.
+
+If your depth is ray distance `d` (distance from the camera centre), convert it:
+
+```python
+v, u = np.mgrid[0:H, 0:W]
+xn, yn = (u - (W - 1) / 2) / focal, (v - (H - 1) / 2) / focal
+depth = d / np.sqrt(1.0 + xn**2 + yn**2)
+```
+
+## Output size
+
+The output is not the input size. Each camera is rendered at `short_side` (default 256) times its own aspect ratio,
+both sides multiples of 16: `long = round(short_side * long_in / short_in / 16) * 16`.
+
+| input `W x H` | `short_side=256` | `short_side=384` | `short_side=512` |
+|---|---|---|---|
+| 1280 x 720, 640 x 360 | 448 x 256 | 688 x 384 | 912 x 512 |
+| 640 x 480 | 336 x 256 | 512 x 384 | 688 x 512 |
+| 512 x 512 | 256 x 256 | 384 x 384 | 512 x 512 |
+
+The input is centre-cropped to the output aspect (a few pixels at most) and area-resampled. To overlay input and
+output, resample the input the same way ([tips.md](https://allenai.github.io/RobotDLSS/docs/tips.md#judge-the-output-quickly)). Render the simulator at the
+output size or larger; a larger render is fine.
+
+## Export recipes
+
+The recipes show one frame of one camera. Stack frames to `(T, ...)` arrays, build one `View` per camera and call
+`save_clip`. Lines marked *verify* depend on the simulator version: print shapes, dtypes and value ranges once.
+
+### MuJoCo
+
+Complete script: [`examples/export_mujoco.py`](https://github.com/allenai/RobotDLSS/blob/main/examples/export_mujoco.py). Convention: `"opengl"`.
+
+```python
+import mujoco
+import numpy as np
+
+model = mujoco.MjModel.from_xml_path("scene.xml")
+data = mujoco.MjData(model)
+H, W = 360, 640
+model.vis.global_.offheight = max(model.vis.global_.offheight, H)   # offscreen buffer must fit the image
+model.vis.global_.offwidth = max(model.vis.global_.offwidth, W)
+renderer = mujoco.Renderer(model, height=H, width=W)
+cam = "front"
+cam_id = mujoco.mj_name2id(model, mujoco.mjtObj.mjOBJ_CAMERA, cam)
+
+data.qpos[:] = qpos_t
+mujoco.mj_forward(model, data)
+
+renderer.update_scene(data, camera=cam)
+rgb = renderer.render().copy()                        # (H, W, 3) uint8
+
+renderer.enable_depth_rendering()
+renderer.update_scene(data, camera=cam)
+depth = renderer.render().copy()                      # (H, W) float32, metres along the optical axis
+renderer.disable_depth_rendering()
+
+renderer.enable_segmentation_rendering()
+renderer.update_scene(data, camera=cam)
+seg = renderer.render().copy()                        # (H, W, 2) int32: [..., 0] object id, [..., 1] object type
+renderer.disable_segmentation_rendering()
+
+is_geom = seg[..., 1] == int(mujoco.mjtObj.mjOBJ_GEOM)
+geom = np.where(is_geom, seg[..., 0], 0)
+ids = np.where(is_geom, geom_to_id[geom], 255).astype(np.uint8)   # geom_to_id: (ngeom,) uint8, built once (below)
+depth[seg[..., 0] < 0] = 0.0                          # nothing rendered at this pixel: no hit
+
+c2w = np.eye(4)
+c2w[:3, :3] = data.cam_xmat[cam_id].reshape(3, 3)     # camera axes in the world: +x right, +y up, looks along -z
+c2w[:3, 3] = data.cam_xpos[cam_id]
+focal = 0.5 * H / np.tan(0.5 * np.radians(model.cam_fovy[cam_id]))   # fovy is the vertical field of view, degrees
+```
+
+Segmentation ids to RobotDLSS ids: MuJoCo labels geoms. Map each geom to its body, walk up the body tree until you
+reach a body you named, and assign that id.
+
+```python
+ROBOT_BODIES = ["link0"]                 # root body of the robot: its whole subtree becomes id 1
+OBJECT_BODIES = {"mug": 10, "bowl": 11}  # body name -> id; the body's whole subtree gets the id
+
+body_to_id = np.zeros(model.nbody, np.uint8)          # default 0: modelled background
+named = {mujoco.mj_name2id(model, mujoco.mjtObj.mjOBJ_BODY, n): 1 for n in ROBOT_BODIES}
+named.update({mujoco.mj_name2id(model, mujoco.mjtObj.mjOBJ_BODY, n): i for n, i in OBJECT_BODIES.items()})
+for b in range(model.nbody):
+    p = b
+    while p != 0 and p not in named:
+        p = model.body_parentid[p]
+    body_to_id[b] = named.get(p, 0)
+geom_to_id = body_to_id[model.geom_bodyid]
+```
+
+Notes:
+
+- With `enable_depth_rendering()`, `mujoco.Renderer` returns linear depth in metres along the optical axis. No
+  conversion is needed. Pixels where nothing was hit come back at the far-plane distance
+  (`model.vis.map.zfar * model.stat.extent`); set them to 0 as shown.
+- If you read the raw OpenGL depth buffer yourself (`mjr_readPixels`), you must linearise it with the near and far
+  planes `model.vis.map.znear * model.stat.extent` and `model.vis.map.zfar * model.stat.extent`. The mapping depends
+  on the MuJoCo version (recent versions use a reversed depth buffer). *Verify*: copy the conversion from
+  `mujoco/renderer.py` of your installed version instead of writing your own.
+- `cam_fovy` gives the focal length only for cameras defined by `fovy`. For cameras defined with explicit intrinsics
+  or a shifted principal point (`cam_intrinsic`, `cam_sensorsize`), *verify* the focal length and resample to a
+  centred pinhole when the principal point is off-centre.
+- Headless machines: set `MUJOCO_GL=egl` before `import mujoco`.
+- A camera is static when its pose is the same in every frame. Compare the poses; do not guess from the name.
+- robosuite, dm_control, MolmoSpaces and other MuJoCo-based simulators: get the `MjModel` and `MjData` and use this
+  recipe. Their own render wrappers may return vertically flipped images or a normalised depth buffer. *Verify*
+  before using them.
+
+### Isaac Lab and Omniverse Replicator
+
+Convention: `"opencv"` with `quat_w_ros`, or `"opengl"` with `quat_w_opengl`. Not `quat_w_world`.
+
+```python
+import isaaclab.sim as sim_utils
+from isaaclab.sensors import CameraCfg            # older releases: omni.isaac.lab.sensors
+
+camera_cfg = CameraCfg(
+    prim_path="{ENV_REGEX_NS}/front_cam",
+    width=640, height=360,
+    data_types=["rgb", "distance_to_image_plane", "instance_id_segmentation_fast"],
+    colorize_instance_id_segmentation=False,      # integer ids, not colours
+    spawn=sim_utils.PinholeCameraCfg(focal_length=24.0, horizontal_aperture=20.955),
+)
+
+# after a simulation step, for environment index e:
+out = camera.data.output
+rgb = out["rgb"][e, ..., :3].cpu().numpy()                          # (H, W, 3) uint8
+depth = out["distance_to_image_plane"][e, ..., 0].cpu().numpy()     # (H, W) float32 metres, planar; inf = no hit
+seg = out["instance_id_segmentation_fast"][e, ..., 0].cpu().numpy() # (H, W) integer ids of this render
+K = camera.data.intrinsic_matrices[e].cpu().numpy()                 # (3, 3) pixels
+pos = camera.data.pos_w[e].cpu().numpy()                            # (3,) metres
+quat = camera.data.quat_w_ros[e].cpu().numpy()                      # (4,) as (w, x, y, z), OpenCV axes
+
+def quat_to_matrix(q):
+    w, x, y, z = q
+    return np.array([[1 - 2 * (y * y + z * z), 2 * (x * y - w * z), 2 * (x * z + w * y)],
+                     [2 * (x * y + w * z), 1 - 2 * (x * x + z * z), 2 * (y * z - w * x)],
+                     [2 * (x * z - w * y), 2 * (y * z + w * x), 1 - 2 * (x * x + y * y)]])
+
+c2w = np.eye(4)
+c2w[:3, :3] = quat_to_matrix(quat)
+c2w[:3, 3] = pos
+focal = float(K[0, 0])
+```
+
+Notes:
+
+- Use `distance_to_image_plane`. `distance_to_camera` is ray distance; convert it with the formula above or do not
+  use it.
+- The segmentation ids are not stable names. The mapping from id to prim path is in the camera's info dictionary
+  (`camera.data.info`, entry `"idToLabels"` of the segmentation data type). *Verify* its exact structure by printing
+  it: it differs between `Camera` and `TiledCamera` and between releases. Build the RobotDLSS ids from the prim
+  paths: everything under the robot prim is `1`, each object prim gets its own id from 10, the rest is `0`.
+  Rebuild the mapping whenever the id table changes.
+- Check `K`: `K[0, 0]` and `K[1, 1]` must agree and `K[0, 2]`, `K[1, 2]` must be the image centre. Otherwise
+  resample.
+- Isaac Lab works in metres. For a stage with another unit (`metersPerUnit` not 1), scale depth and translations.
+- Replicator annotators directly: use `distance_to_image_plane` and `instance_id_segmentation`, and take the pose
+  from the `camera_params` annotator. USD matrices use the row-vector layout and the USD camera looks along -z with
+  +y up: transpose the matrix, invert it if it is world-to-camera (`cameraViewTransform`), and use `"opengl"`.
+  *Verify* with the projection test.
+
+### ManiSkill and SAPIEN
+
+Convention: `"opengl"` with `cam2world_gl`.
+
+```python
+import gymnasium as gym
+import mani_skill.envs
+
+env = gym.make("PickCube-v1", obs_mode="rgb+depth+segmentation", num_envs=1)
+obs, _ = env.reset(seed=0)
+
+cam = obs["sensor_data"]["base_camera"]
+par = obs["sensor_param"]["base_camera"]
+rgb = cam["rgb"][0].cpu().numpy()                          # (H, W, 3) uint8
+depth = cam["depth"][0, ..., 0].cpu().numpy() / 1000.0     # int16 millimetres -> metres; 0 = no hit
+seg = cam["segmentation"][0, ..., 0].cpu().numpy()         # (H, W) int16: one id per actor / link
+c2w = par["cam2world_gl"][0].cpu().numpy()                 # (4, 4) camera-to-world, OpenGL axes
+K = par["intrinsic_cv"][0].cpu().numpy()                   # (3, 3) pixels
+focal = float(K[0, 0])
+
+# segmentation ids -> RobotDLSS ids
+id_map = env.unwrapped.segmentation_id_map                 # {segmentation id: Actor or Link}; 0 is the background
+lut = np.zeros(int(max(id_map)) + 1, np.uint8)             # default 0: modelled background
+for seg_id, obj in id_map.items():
+    lut[seg_id] = my_id_for(obj)                           # yours: robot links -> 1, objects -> 10.., ground / table -> 0
+ids = lut[seg]
+```
+
+Notes:
+
+- `depth` is int16 millimetres along the optical axis in the default observation mode. Dividing by 1000 is the step
+  most often forgotten. *Verify* the dtype in your version.
+- `extrinsic_cv` is world-to-camera with OpenCV axes, `(3, 4)`. If you prefer it: append the row `[0, 0, 0, 1]`,
+  invert, and use `"opencv"`. Do not mix it with `cam2world_gl`.
+- Decide robot versus object from the objects in `segmentation_id_map` (`obj.name`, and whether it is a link of the
+  robot articulation). *Verify* by printing the map once.
+- SAPIEN directly: `camera.get_picture("Position")` returns camera-space points with OpenGL axes, so
+  `depth = -position[..., 2]`; `camera.get_picture("Segmentation")` holds the per-actor id in channel 1;
+  `camera.get_model_matrix()` is camera-to-world with OpenGL axes. *Verify* each with the projection test.
+
+## Symptoms and causes
+
+| symptom | likely cause |
+|---|---|
+| `check` prints `depth range ... does not look like metres` | depth in millimetres, or a raw depth buffer in `0..1` |
+| output geometry is right at the image centre and warped near the borders | ray distance instead of planar depth |
+| an object has the wrong colour or the look of another object | its id differs between `ids` and the references, or two objects share an id |
+| an object is plausible but generic | no reference shows it; add a close-up with its id |
+| the robot looks like the simulator's robot or like plastic | no reference with robot pixels labelled 1 |
+| large regions are repainted and ignore the simulated colours | those pixels have invalid depth and id 255 and are in-filled; check `infill_share` in `render_info.json`, fix depth and ids, or pass `--no-infill` |
+| the background stays grey or looks smeared | in-fill pixels, but no reference shows that background |
+| cameras of one episode disagree about colours | wrong axis convention or poses in different world frames; run the projection test |
+| the picture is upside down or mirrored | image flipped by the simulator's render wrapper |
+| frames are in the wrong order | frame file names not zero-padded |
+| `check` prints `ids [...] are reserved` | ids 2..9 used for objects; start objects at 10 |
+| colours shift along the video | too few references, or a long clip; see [tips.md](https://allenai.github.io/RobotDLSS/docs/tips.md#long-clips) |
+| the output is 448 x 256 although the input is 1280 x 720 | expected; set `short_side` for a larger output |
+
+## Related pages
+
+- Reference photos and `refs.json`: [references.md](https://allenai.github.io/RobotDLSS/docs/references.md)
+- Validation command: [cli.md](https://allenai.github.io/RobotDLSS/docs/cli.md#robotdlss-check)
+- `View`, `save_clip`, `load_clip`: [python-api.md](https://allenai.github.io/RobotDLSS/docs/python-api.md)
+
+---
+
+# Reference photos
+
+After this page you can take, label and list the reference photos of a scene, and check them before rendering.
+
+The references decide what the output looks like. The simulated frames give layout and motion; the references give
+appearance. The model copies what the references show, so a missing or mislabelled reference is the most common
+cause of a bad render.
+
+## What to provide
+
+1 to 8 references are used, in the order of `refs.json`. Entries after the eighth are ignored. Order them by
+usefulness: same-camera frames first, then scene overviews, then object close-ups. The model was trained with
+4 to 8 references per clip; aim for that range.
+
+A set that works for a tabletop scene with two static cameras, a wrist camera and three objects:
+
+| # | photo | `kind` | labels |
+|---|---|---|---|
+| 1 | empty workspace from static camera 1 (the aligned frame) | `frame` | `iid_map`, `camera_of` |
+| 2 | empty workspace from static camera 2 (the aligned frame of that camera) | `frame` | `iid_map`, `camera_of` |
+| 3 to 5 | one close-up per object | `crop` | `mask` + `iid` |
+| 6 | close-up of the robot arm and gripper | `crop` | `mask` + `iid: 1` |
+| 7, 8 | wide photos of the workspace from other viewpoints | `overview` | `iid_map` |
+
+The four kinds:
+
+| `kind` | what it is | labels |
+|---|---|---|
+| `frame` | a whole picture from the viewpoint of one of the clip's cameras | `iid_map`; `camera_of` when pixel-aligned with a static camera |
+| `overview` | a whole picture of the scene from any other viewpoint | `iid_map` |
+| `crop` | a close-up of one instance in its surroundings | `mask` + `iid` |
+| `isolated` | one instance on a plain ground | `mask` + `iid` |
+
+## Taking the photos
+
+- **Cover what the cameras see.** Every surface that appears in the simulated frames should appear in a reference:
+  table top, walls or backdrop, floor, robot, every object. Regions that no reference shows are completed by the
+  model from its prior.
+- **Objects:** one close-up per object, from roughly the direction the cameras look at it. Add a second view when
+  the clip shows another side (an object that gets flipped). The object should fill most of the photo: references
+  are resized to a small working resolution, so a tight close-up carries more detail than a wide shot.
+- **Robot:** one or two close-ups of the real arm and gripper, in a pose similar to the clip. Without them the robot
+  keeps a simulated look.
+- **Lighting:** use the lighting you want in the output, and the same lighting for all photos. Avoid blown-out
+  highlights, motion blur and strong lens distortion. Phone photos are fine.
+- **State of the scene:** photograph the workspace empty (without the task objects) for `frame` and `overview`
+  photos. A scene photo that shows an object at a place where the clip does not have it invites the model to paint
+  it there.
+- **Size and format:** any resolution, PNG or JPEG. Masks and id maps must be PNG.
+
+## Labelling
+
+Use the same instance ids as the simulated frames ([inputs.md](https://allenai.github.io/RobotDLSS/docs/inputs.md#instance-ids)): `0` modelled background,
+`1` robot, `10..254` the object's own number, `255` unknown.
+
+- **Object photo (`crop`, `isolated`):** a `mask` and an `iid`. The mask is a single-channel PNG of the photo's size,
+  255 on the instance and 0 elsewhere. `iid` is the instance's id; `1` for a robot photo.
+- **Whole-scene photo (`frame`, `overview`):** an `iid_map`, a single-channel uint8 PNG of the photo's size:
+  robot pixels 1, each object's pixels its id, everything else 0. Things the simulator does not have (a person, cables,
+  a tool on the table) are 255. Without an `iid_map` the whole photo counts as unknown (255) and is matched by content
+  only.
+
+Any segmentation tool works: SAM with a box or click prompt, or a polygon tool. Build the id map from the masks:
+
+```python
+import cv2
+import numpy as np
+
+photo = cv2.imread("refs/front_empty.jpg")
+iid_map = np.zeros(photo.shape[:2], np.uint8)                       # 0: modelled background
+iid_map[cv2.imread("robot_mask.png", cv2.IMREAD_GRAYSCALE) > 127] = 1
+iid_map[cv2.imread("mug_mask.png", cv2.IMREAD_GRAYSCALE) > 127] = 10
+iid_map[cv2.imread("cables_mask.png", cv2.IMREAD_GRAYSCALE) > 127] = 255
+cv2.imwrite("refs/front_empty_iid.png", iid_map)                    # PNG only: JPEG would corrupt the ids
+```
+
+## `refs.json`
+
+One file, `refs/refs.json`, next to the photos. All paths are relative to the `refs/` folder.
+
+```json
+{"refs": [
+  {"file": "front_empty.jpg", "kind": "frame", "iid_map": "front_empty_iid.png", "camera_of": "front"},
+  {"file": "side_empty.jpg", "kind": "frame", "iid_map": "side_empty_iid.png", "camera_of": "side"},
+  {"file": "mug.jpg", "kind": "crop", "mask": "mug_mask.png", "iid": 10},
+  {"file": "bowl.jpg", "kind": "crop", "mask": "bowl_mask.png", "iid": 11},
+  {"file": "block.jpg", "kind": "isolated", "mask": "block_mask.png", "iid": 12},
+  {"file": "robot_arm.jpg", "kind": "crop", "mask": "robot_arm_mask.png", "iid": 1},
+  {"file": "phone_left.jpg", "kind": "overview", "iid_map": "phone_left_iid.png"},
+  {"file": "phone_right.jpg", "kind": "overview", "iid_map": "phone_right_iid.png"}
+]}
+```
+
+| key | type | required | meaning |
+|---|---|---|---|
+| `file` | str | yes | the photo |
+| `kind` | str | yes | `frame`, `overview`, `crop` or `isolated` |
+| `mask` | str | for `crop`, `isolated` | PNG mask of one instance |
+| `iid` | int | for `crop`, `isolated` | the id of that instance |
+| `iid_map` | str | recommended for `frame`, `overview` | uint8 PNG id map |
+| `camera_of` | str | optional, `frame` only | name of a static clip camera whose viewpoint the photo shares |
+
+Other keys, such as `source` or `licence`, are allowed and are a good place for provenance. Do not add keys named `K`
+or `c2w`: per-reference camera parameters are not a supported input.
+
+Overview photos are treated as one group that shows the scene. Photos with the same `iid` are treated as views of
+one object.
+
+## The aligned frame (`camera_of`)
+
+`"camera_of": "<camera name>"` declares that the photo was taken from the viewpoint of that clip camera and is
+pixel-aligned with its images. It becomes the *aligned frame* of that camera. It is the single most valuable
+reference for a static camera: in our tests it was worth about 2.5 dB PSNR, most of it in the background.
+
+Requirements:
+
+- The camera is static (`static: true`). `robotdlss check` reports a `camera_of` that names a moving camera as a
+  problem; `render` uses such a photo as a scene overview.
+- The camera does not need a pose: a static camera without `cam_to_world` still uses its aligned frame.
+- The photo has the camera's aspect ratio (within 1 %; `robotdlss check` tests this) and field of view; any
+  resolution. A real photo must be undistorted and cropped to the simulated camera's pinhole.
+- It is not one of the frames you are rendering, and it does not show the objects in the poses of the clip unless
+  they really are there. Best: the empty workspace, robot parked or absent. Label visible robot pixels 1 in the
+  `iid_map`.
+- Give one aligned frame per static camera.
+
+How to get one:
+
+- **You have the real setup and the simulated camera is calibrated to the real one:** take a photo with the real
+  camera. Check the alignment by drawing the simulated instance outlines of frame 0 over the photo: static objects
+  must coincide (as a guide, mask overlap of 0.8 or more).
+- **You have no real setup:** generate one from the simulated frame (next section). It is aligned by construction.
+- **Neither:** leave `camera_of` out and give the photo as `overview`. Do not mark an approximately similar
+  viewpoint as `camera_of`.
+
+After rendering, `render_info.json` lists the aligned frames that were used under `aligned`.
+
+**One reference folder for any subset of cameras.** A photo whose `camera_of` names a camera that is not rendered in
+the current call is not an error: it is used as a plain scene overview and listed under
+`refs_without_their_camera` in `render_info.json` (`robotdlss check` prints a note). Keep one `refs/` folder per
+scene with the aligned photos of all static cameras, and render all cameras, or only some, with it.
+
+## References without real photos
+
+You can generate references with an image-editing model. This is how the
+[RobotDLSS-MolmoSpaces dataset](https://allenai.github.io/RobotDLSS/docs/data.md) was made: about 500,000 episodes, each with its own generated appearance,
+with FLUX.2 [klein] 4B as the editing model. The generated images set an appearance once per episode; RobotDLSS keeps
+it consistent across frames and cameras. Use it for domain randomisation at scale, or when the real scene does not
+exist.
+
+The recipe, per episode:
+
+1. **Render step 0** of the episode in the simulator from the cameras of the clip, with the segmentation. Add
+   virtual close-up cameras aimed at each important object (picked object, receptacle) and render them too.
+2. **Draw an appearance:** table surface, walls, floor, furniture style, lighting, optionally the colour or material
+   of objects. Keep every attribute that the task instruction names (a "red mug" stays red).
+3. **Edit the scene views.** Edit the first scene view with the full appearance prompt. Edit every other view with
+   the edited first view as a second input image and the instruction to keep the same room, materials and lighting
+   while keeping its own viewpoint and layout. Editing all views in one tiled image is faster but mixes content
+   between tiles; we abandoned it.
+4. **Reuse the simulator's segmentation as labels.** The edit must keep the layout. Measure how many edges of the
+   simulated view are still present in the edited view (edge recall, 4 px tolerance). Give no id map to a scene view
+   that fails; regenerate a close-up that fails.
+5. **Edit the object close-ups** the same way. Their masks come from the segmentation of the virtual cameras.
+6. **Use real photos for the robot**, with a robot mask (`iid: 1`). Generated robots tend to be wrong in detail, and
+   the robot should look like the real one. A few photos of one robot serve every episode.
+7. **Check consistency** (rules below) and write `refs.json`: the edited view of each static camera as `frame` with
+   `camera_of`, edited views of moving cameras as `overview`, close-ups as `crop`.
+
+We used seven references per episode: three scene views, three object close-ups and one robot photo. Generating
+them took about 2 s per episode on one H100. Using only step 0 has a second benefit: the same recipe works online,
+where only the first frame exists.
+
+## Consistency rules
+
+References must not contradict each other. The model cannot resolve a conflict; it averages or flickers.
+
+- One scene, one state, one lighting across all scene photos. The table colour must agree between them.
+- An object's close-up must match the same object in the scene photos. For generated references we compare the
+  median CIELAB colour of the object's pixels in both (at least 150 px in the scene photo): chroma difference at
+  most 20, lightness difference at most 35. A close-up that fails twice is replaced by a cut-out of the object from
+  a scene view.
+- One id, one physical object. Never label two different objects with the same id, and never give one object two
+  ids.
+- Remove outdated photos (old table cloth, an object that was replaced).
+- No reference is a frame of the clip being rendered.
+
+## Checklist
+
+- [ ] 4 to 8 references, most useful first; at most 8 are used.
+- [ ] Every object visible in the clip has a close-up with its id, or is clearly visible and labelled in a scene
+      photo.
+- [ ] The robot has a reference with robot pixels labelled 1.
+- [ ] Every static camera has an aligned frame with `camera_of`, or you decided to do without.
+- [ ] Any background the simulator does not model is visible in a reference.
+- [ ] Ids in the references equal the ids in the simulated frames.
+- [ ] Masks and id maps are single-channel PNGs of the photo's size.
+- [ ] Photos agree on lighting, table colour and scene state.
+- [ ] `robotdlss check my_clip` prints `OK`, and `my_clip/check.jpg` shows the outlines on the right things
+      ([cli.md](https://allenai.github.io/RobotDLSS/docs/cli.md#robotdlss-check)).
+
+---
+
+# Tips and failure modes
+
+After this page you can diagnose a bad render, choose resolution and speed settings, and set up a batch job.
+
+The sections are ordered by how often the problem occurs and how much it costs. Work from the top.
+
+## 1. Instance ids do not match
+
+Symptom: an object takes the appearance of another object, or a generic appearance, although a reference shows it.
+
+Cause: the object's number in the simulated `ids` differs from the number in the reference labels, two objects share
+a number, or the robot is not `1`.
+
+Fix: open `check.jpg` ([cli.md](https://allenai.github.io/RobotDLSS/docs/cli.md#robotdlss-check)). The same object must carry the same number in the top row
+(simulated frame) and in the reference rows. Read the `note` lines of `robotdlss check`: `objects without a reference
+(ids [...])` lists objects that no reference labels.
+
+## 2. A visible object has no reference
+
+Symptom: the object keeps a simulated or bland look, or its texture changes over time.
+
+Fix: add a close-up (`crop` with `mask` + `iid`). The robot counts: without a reference with robot pixels labelled
+`1`, the robot is rendered from the scene photos only. See [references.md](https://allenai.github.io/RobotDLSS/docs/references.md).
+
+## 3. Depth in the wrong unit or of the wrong kind
+
+Symptom: flat or warped surfaces, weak object boundaries; with ray distance, errors that grow towards the image
+borders.
+
+Fix: depth is planar z in metres. `robotdlss check` prints the range of frame 0 (`depth 0.45..2.10 m`) and flags
+ranges that cannot be metres. Common sources: millimetres (ManiSkill), a raw `0..1` depth buffer, ray distance
+(`distance_to_camera`). Run the projection test in [inputs.md](https://allenai.github.io/RobotDLSS/docs/inputs.md#verify-the-camera).
+
+## 4. Wrong camera convention
+
+Symptom: none that is obvious. Single cameras render normally; cameras of one episode agree less on colours and
+textures, and references with a camera help less.
+
+Fix: there is no error message for this. Run the projection test in [inputs.md](https://allenai.github.io/RobotDLSS/docs/inputs.md#verify-the-camera) for
+every camera once per exporter. Do not trust field names: we have seen a matrix named `cam2world_gl` that held
+OpenCV-axis poses.
+
+## 5. Too few or conflicting references
+
+Symptom: correct layout, but colours drift, surfaces flicker, or the scene looks like a blend of two rooms.
+
+Fix: give 4 to 8 references that agree with each other. Remove photos that show another state of the scene (other
+table cover, other lighting). Add the aligned frame for every static camera
+([references.md](https://allenai.github.io/RobotDLSS/docs/references.md#the-aligned-frame-camera_of)); it is the largest single gain, about 2.5 dB PSNR in our
+tests. `render_info.json` lists the references that were used (`refs_used`) and the aligned frames (`aligned`).
+
+## 6. Resolution
+
+`short_side=256` is the fastest setting and the one the speed numbers refer to (448 x 256 for 16:9 input).
+`384` and `512` give sharper pictures at a higher cost per frame and more GPU memory. Guideline:
+
+| use | `short_side` |
+|---|---|
+| training data for policies that resize images to 224 to 384 px | 256 |
+| policy evaluation, videos for people | 384 or 512 |
+
+The output size follows the input aspect, not the input size ([inputs.md](https://allenai.github.io/RobotDLSS/docs/inputs.md#output-size)). Upsample the
+output yourself if your pipeline needs the original size.
+
+## Batch rendering with `speed="fast"`
+
+`fast` compiles a program for each new combination of picture size, number of cameras and reference layout. The first
+clip of each combination takes a few minutes; later clips run at full speed. PyTorch also limits how many variants
+one process may compile, about three in our runs. Keep one process on one layout:
+
+- the same resolution (input aspect and `short_side`) for every clip;
+- the same number of cameras, in the same order;
+- the same number of references with the same kinds in the same order (we used a fixed set of 7);
+- clip lengths padded to a multiple of 64 frames. `pad_to` does this by default with `fast`: the last frame is
+  repeated and the padding is removed from the result.
+
+Consequences:
+
+- Padding is rendered. A 70-frame clip costs 128 frames. Cut episodes to lengths just below a multiple of 64, or
+  split long ones at multiples of 64.
+- `info["padded_to"]` is the rendered length; `info["ms_per_camera_frame"]` is measured over the padded length and
+  includes warm-up on the first clip.
+- Load the model once per process and loop over clips. Run one process per GPU.
+- Mixed data: sort clips by layout and use one process per layout.
+- A few clips or changing layouts: use `speed="balanced"` (seconds of warm-up, roughly 1.5x slower).
+- Policies that read single frames do not need every frame. Rendering every second frame halves the cost; we did
+  this for the MolmoSpaces dataset. Pass the true frame rate of the frames you render (`fps` or `times`).
+
+Reference numbers on one H100 with `fast`, measured through `render()` on 128-frame clips with 8 reference photos:
+
+| case | speed | peak GPU memory |
+|---|---|---|
+| one camera at 448 x 256, streamed video | 11.8 FPS (85 ms per frame) | 16.2 GiB |
+| one camera at 448 x 256, independent frames | 14.9 FPS (67 ms per frame) | 16.2 GiB |
+| three cameras rendered jointly at short side 256 | 56 ms per camera-frame (6.0 FPS of 3-camera frames) | 25.0 GiB |
+
+`balanced` gives 8.4 FPS, 10.8 FPS and 82 ms per camera-frame for the same three cases. Streamed video includes the
+long-term memory ([Long clips](#long-clips)); `memory=False` is about 5 to 10 % faster.
+Higher resolution needs more memory (about 21 GiB for two cameras at short side 512).
+
+These numbers do not include the input preparation on the CPU (image resize, surface normals from depth): about
+26 ms per camera-frame for 896 x 512 inputs. The normals step uses up to 8 threads. If the simulator can render
+normals, write them into the clip; the package then skips that step.
+
+## Long clips
+
+Frames are rendered as a stream. The first output frame is the anchor of the whole clip; every later frame reads
+the anchor and the previous output, which keeps textures stable from frame to frame. On top of that, every camera
+has a **long-term memory** (on by default, `memory=True`):
+
+- While the clip streams, each camera stores some of its own output frames in a bank: one about every second, and
+  one whenever the camera has turned by about 10 degrees or moved by about 25 cm since the last stored frame. The bank
+  holds up to 32 frames; when it is full, older frames are thinned out, so it always spans the whole clip so far.
+- Every frame reads the bank of its camera through a small learned reader (128 tokens) and a separate, learned gate
+  in each attention layer. A region that leaves the view and comes back, or a static background over minutes, keeps
+  the look it had earlier instead of drifting.
+- The bank is read once per frame, at a fixed size. With `fast`, the memory made a 128-frame clip about 8 % slower
+  and a 700-frame clip with a full bank about 20 % slower. With `speed="fast"` it does not change the compiled
+  program between clips.
+
+How to use it:
+
+- **Render a long episode in one call.** The bank lives for one `render` call and starts empty in the next one.
+  Splitting an episode into clips throws the memory away at every cut, and each clip starts again from the
+  references, so the look can jump at the cut. With `fast` and `balanced`, inputs go to the GPU in chunks of 64
+  frames and outputs go back to the host frame by frame, so GPU memory stays about the same for long clips; host
+  memory holds the whole clip. Input preparation on the CPU grows with the clip (about 10 minutes for 2048 frames
+  at 896 x 512); pass the simulator's normals, or inputs closer to the rendered size, to shorten it.
+- Give every static camera an aligned frame. It ties the background to a fixed picture from the first frame on; the
+  memory then keeps what the model added (for example in-filled regions) the same over time.
+- `reanchor_every_s=N` (command line: `--reanchor-every-s N`) renders a new anchor every `N` seconds. Use it for long
+  clips whose content changes a lot, for example a camera that moves to another part of the room. The bank is kept
+  across re-anchors, so regions seen before keep their look; the appearance may still change slightly at a
+  re-anchor frame.
+- `memory=False` (command line: `--no-memory`) turns the memory off; each frame then reads only the anchor and the
+  previous frame. Use it to compare, or for clips of a few seconds, where it makes little difference.
+- `info["memory"]` (with `return_info=True`, and in `render_info.json`) lists per camera the times of the frames that
+  were in the bank at the end of the clip.
+- The memory keeps static content stable; it does not freeze moving content. Shadows and reflections that the moving
+  robot casts still change from frame to frame, though less than in a real recording.
+- `temporal=False` (command line: `--per-frame`) renders every frame on its own. It is slightly faster and it
+  flickers on video. Use it for unordered image sets.
+
+## Moving cameras
+
+- Set `static=False` and give one pose per frame, `(T, 4, 4)`.
+- A moving camera cannot have an aligned frame (`camera_of`). Its appearance comes from the scene photos and object
+  close-ups, and from the other cameras of the same call.
+- Render a wrist camera together with a static camera of the same episode, static camera first.
+- If the first frame of a moving camera shows little of the scene (a wrist camera looking at the table), the anchor
+  carries little information. Consider `reanchor_every_s`.
+
+## Multi-camera
+
+- Put all cameras of one episode into one `render` call (one clip folder). They attend to each other, which keeps
+  an object's appearance the same in every view.
+- 1 to 5 cameras per call; 5 cameras at short side 256 were tested on an 80 GB GPU. On smaller GPUs, render groups of
+  cameras and keep the main static camera in each group.
+- All cameras need the same number of frames and the same time stamps.
+- Rendering a subset of the cameras with the same reference folder is fine: an aligned photo of a camera that is
+  not in the call is used as a scene overview.
+- Without camera poses the cameras still render together, but they agree less
+  ([inputs.md](https://allenai.github.io/RobotDLSS/docs/inputs.md#without-camera-poses)).
+- Poses must share one world frame. The first camera's pose at frame 0 is used as the origin internally.
+- GPU memory grows with the number of cameras and with `short_side`.
+
+## In-fill of unmodelled background
+
+When the simulator models only the robot and the objects, mark everything else as in-fill: depth invalid and id 255
+([inputs.md](https://allenai.github.io/RobotDLSS/docs/inputs.md#in-fill)). The model paints those pixels from the references.
+
+- Best: a static camera with an aligned frame that shows the real background from that viewpoint.
+- Works: photos of the background from other viewpoints. The model moves the content across views; expect lower
+  fidelity.
+- Does not work: in-fill with no reference of that region. The model invents a background and it may change over
+  time.
+- Keep in-fill for what the simulator lacks. Pixels with valid depth and ids follow the simulated geometry more
+  precisely.
+
+## What the model cannot do
+
+- **It follows the simulated geometry.** It does not add, remove or move objects. Something that is not in the
+  simulated frame appears in the output only through in-fill, copied from a reference.
+- **It copies the references.** Wrong or contradictory references give wrong output. It does not correct them.
+- **Text and fine print** on objects may be blurred or garbled, most of all at `short_side=256`.
+- **Transparent, reflective and deformable objects** are the weakest cases: glass, mirrors, liquids, cloth and rope
+  depend on effects that depth and ids describe poorly.
+- **Views far from the references**: sides of an object that no reference shows are guessed.
+- **Lighting** is taken from the references. Moving lights and physically exact shadows are not modelled.
+- **Unusual viewpoints and scenes** far from tabletop, household and lab manipulation may give lower quality.
+- **Closed-loop use** (one frame at a time, as a policy acts): the public API renders whole clips. See
+  [Not available yet](#not-available-yet).
+- Outputs are not bit-identical across GPU models. The `fast` path matches the plain PyTorch path to about 54 dB
+  PSNR or more on short clips; on long streamed clips the small differences add up (about 45 dB after 700 frames).
+
+## Not available yet
+
+- **A frame-by-frame online session** (planned): feed one simulated frame, get one rendered frame, with the
+  temporal context kept between calls. This is what policy evaluation in a running simulator needs. Today `render`
+  takes whole clips. Two ways to work with that:
+  - open-loop: record the episode in the simulator first, then render it as one clip;
+  - closed-loop: call `render` once per step with one-frame views, `temporal=False` and `pad_to=0`. Frames are then
+    independent, so expect flicker, and the references are processed again on every call.
+- Other missing features are listed in [python-api.md](https://allenai.github.io/RobotDLSS/docs/python-api.md#not-available-yet).
+
+## Judge the output quickly
+
+1. **Side-by-side video.** Input left, output right, same size:
+
+   ```python
+   import cv2
+   import numpy as np
+   from robotdlss import load_clip
+   from robotdlss.clip import write_video
+
+   def fit(frames, h, w):
+       """Centre-crop (T, H, W, 3) to the aspect of (h, w), then resize."""
+       H, W = frames.shape[1:3]
+       if W * h > H * w:
+           cw = round(H * w / h)
+           frames = frames[:, :, (W - cw) // 2:(W - cw) // 2 + cw]
+       else:
+           ch = round(W * h / w)
+           frames = frames[:, (H - ch) // 2:(H - ch) // 2 + ch]
+       return np.stack([cv2.resize(f, (w, h), interpolation=cv2.INTER_AREA) for f in frames])
+
+   clip = load_clip("my_clip")
+   view = clip.views[0]
+   out = res[view.name]                               # res: the dictionary returned by render
+   side = np.concatenate([fit(view.rgb, *out.shape[1:3]), out], axis=2)
+   write_video("side_by_side.mp4", side, clip.fps)
+   ```
+
+2. **Layout.** Object and robot outlines must coincide in both halves in every frame. If they do not, the input
+   arrays are inconsistent (depth or ids from another frame than the RGB).
+3. **Static regions.** With a static camera, watch the table and the walls. They should not shimmer. A number for
+   it: the mean absolute difference between consecutive output frames inside the background (`ids == 0`, resized to
+   the output size); compare it with the same number for a real video of your camera.
+4. **Identity.** Pause on a frame where every object is visible and compare each object with its close-up.
+5. **First and last frame.** Compare them for a region that did not move. A visible change is drift
+   ([Long clips](#long-clips)).
+6. **`render_info.json`.** `refs_used`, `aligned`, `refs_without_their_camera` and `infill_share` must match what
+   you intended.
+
+---
+
+# Python API
+
+After this page you can call every public function of the `robotdlss` package with the right arguments.
+
+```python
+from robotdlss import RobotDLSS, View, Clip, load_clip, save_clip, save_outputs, __version__
+```
+
+Version documented here: `0.2.0`. Array formats and conventions are defined in [inputs.md](https://allenai.github.io/RobotDLSS/docs/inputs.md); this page
+lists signatures and behaviour.
+
+## `View`
+
+One camera of a simulated clip.
+
+```python
+@dataclasses.dataclass
+class View:
+    rgb: np.ndarray
+    depth: np.ndarray | None = None
+    normal: np.ndarray | None = None
+    ids: np.ndarray | None = None
+    focal: float | None = None
+    cam_to_world: np.ndarray | None = None
+    static: bool = False
+    name: str | None = None
+```
+
+| field | value |
+|---|---|
+| `rgb` | `(T, H, W, 3)` uint8: the simulator's colour render |
+| `depth` | `(T, H, W)` float, metres along the optical axis (planar depth, not ray length); `0`, `inf` or `nan` where nothing was hit. Optional, strongly recommended |
+| `normal` | `(T, H, W, 3)` unit surface normals in camera space, in the axis convention given to `render`. Optional: computed from `depth` when missing; used only together with `depth` |
+| `ids` | `(T, H, W)` uint8 instance ids: `0` modelled background, `1` robot, `10..254` one id per object, `255` unknown (`2..9` reserved). Optional |
+| `focal` | focal length in pixels of the given image size (square pixels, principal point at the centre). When `None`, a 60 degree horizontal field of view is assumed |
+| `cam_to_world` | `(4, 4)` or `(T, 4, 4)` camera-to-world matrix in the axis convention given to `render`. Optional: without it the view has no camera rays (a static camera can still use an aligned reference photo); see [inputs.md](https://allenai.github.io/RobotDLSS/docs/inputs.md#without-camera-poses) |
+| `static` | `True` when the camera does not move during the clip |
+| `name` | camera name; a reference with `"camera_of": <name>` is treated as taken by this camera. Default: `camera0`, `camera1`, ... by position |
+
+## `RobotDLSS.from_pretrained`
+
+```python
+@classmethod
+def from_pretrained(cls, model: str = hub.MODEL_REPO, flux: str = hub.FLUX_REPO, device: str = "cuda",
+                    speed: str = "fast", revision: str | None = None, log=print) -> "RobotDLSS"
+```
+
+Loads the renderer. Load it once per process; each `render` call is one clip.
+
+| parameter | meaning |
+|---|---|
+| `model` | Hub repository id or local folder of the RobotDLSS weights (`config.json`, `model.safetensors`). Default `"allenai/RobotDLSS"` |
+| `flux` | Hub repository id or local folder of FLUX.2 [klein] 4B in diffusers layout (`transformer/`, `vae/`, `scheduler/`). Default `"black-forest-labs/FLUX.2-klein-4B"`. The text encoder is not needed |
+| `device` | torch device string. Default `"cuda"` |
+| `speed` | execution path, see below. Default `"fast"` |
+| `revision` | Hub revision (branch, tag or commit) of `model`. Not applied to `flux` |
+| `log` | function that receives progress lines. Default `print` |
+
+| `speed` | what it does | when to use |
+|---|---|---|
+| `"fast"` | CUDA graphs + `torch.compile`. Highest throughput; the first clip of every new picture size and camera / reference layout compiles for a few minutes | batch rendering |
+| `"balanced"` | CUDA graphs only: a few seconds of warm-up per new size, about 1.5x slower than `"fast"` | first tests, few clips, changing layouts |
+| `"exact"` | caches only, eager PyTorch | debugging |
+| `"reference"` | the plain PyTorch model (slowest) | debugging |
+
+Raises `ValueError` for an unknown `speed`, `FileNotFoundError` when model files are missing.
+Attributes of the returned object: `speed` (str), `device` (`torch.device`), `meta` (dict of metadata stored in the
+weights file).
+
+```python
+model = RobotDLSS.from_pretrained(speed="balanced")
+model = RobotDLSS.from_pretrained("weights/robotdlss", "weights/flux2-klein-4b", speed="fast")   # local folders
+```
+
+## `RobotDLSS.render`
+
+```python
+def render(self, views: list, references: str, fps: float | None = None, times=None, short_side: int = 256,
+           temporal: bool = True, convention: str = "opencv", max_refs: int = 8, aligned: bool = True,
+           infill: bool = True, reanchor_every_s: float | None = None, pad_to: int | None = None,
+           on_frame=None, return_info: bool = False, memory: bool = True)
+```
+
+Renders one clip. All views of one call are rendered together and attend to each other: pass the cameras of one
+episode in one call.
+
+| parameter | meaning |
+|---|---|
+| `views` | list of `View`, 1 to 5 cameras (5 tested on an 80 GB GPU), all with the same number of frames `T`; names must be unique |
+| `references` | path of a folder with `refs.json` and the reference photos ([references.md](https://allenai.github.io/RobotDLSS/docs/references.md)) |
+| `fps` | frame rate in Hz. Give `fps` or `times`; with neither, 10 fps is assumed |
+| `times` | time of every frame in seconds, length `T`; takes precedence over `fps` |
+| `short_side` | render resolution, a multiple of 16. `256` is the training resolution and the fastest; `384` and `512` are sharper and cost more per frame |
+| `temporal` | `True`: frames are rendered as a stream; each frame reads the first output frame and the previous one, which keeps textures stable over time. `False`: every frame on its own |
+| `memory` | with `temporal=True`: the long-term memory. Every camera keeps a bank of its own earlier output frames (one stored about every second, or when the camera has turned or moved noticeably; up to 32, older ones thinned out), and every frame reads it, so a region that comes back into view looks as it did before. The bank lives for one call: render a long episode in one call ([tips.md](https://allenai.github.io/RobotDLSS/docs/tips.md#long-clips)). `False`: only the first and the previous output frame are read |
+| `convention` | axis convention of `cam_to_world` and `normal`: `"opencv"` (+x right, +y down, +z forward) or `"opengl"` (+x right, +y up, looking along -z; MuJoCo's `cam_xmat`) |
+| `max_refs` | at most this many references are used, in the order of `refs.json`. Default 8; the model was trained with up to 8 |
+| `aligned` | use a same-camera reference (`camera_of` in `refs.json`) as the aligned frame of that view |
+| `infill` | pixels without geometry and without an instance id (depth invalid and id 255) are filled in from the references. Applies only to views that have `depth`; a view without depth is never in-filled |
+| `reanchor_every_s` | render a new anchor frame every N seconds (long clips whose content changes a lot). Default `None`: one anchor per clip |
+| `pad_to` | pad the clip to a multiple of this many frames by repeating the last frame, so that clips of different lengths reuse one compiled program. Default: 64 with speed `"fast"`, otherwise no padding. `0` disables padding. Padded frames are rendered and then dropped |
+| `on_frame` | optional callback `on_frame(t)`, called after frame index `t` is rendered (padded frames included). Use it for progress reporting |
+| `return_info` | `True`: return `(frames, info)` instead of `frames`; `info` is a dictionary with picture sizes, references used, aligned frames and timings |
+
+Returns `{view name: (T, h, w, 3) uint8}`. `h = short_side` for landscape pictures; the other side follows the input
+aspect; both are multiples of 16 ([inputs.md](https://allenai.github.io/RobotDLSS/docs/inputs.md#output-size)). With `return_info=True` the second value is a
+dictionary:
+
+| key | value |
+|---|---|
+| `buckets` | list of `[h, w]` render sizes, one per distinct size |
+| `refs_used` | file names of the references that were used, in order |
+| `aligned` | file names of the references used as aligned frames |
+| `refs_without_their_camera` | file names of references whose `camera_of` names a camera that is not in this call, or a moving camera; they were used as scene overviews |
+| `groups` | group index of every used reference (0 = scene overviews; one group per object id) |
+| `infill_share` | per view, the fraction of pixels marked for in-fill; `0.0` for a view without depth (empty list with `infill=False`) |
+| `frames` | `T` |
+| `padded_to` | number of frames that were rendered |
+| `prepare_s` | seconds spent building the inputs |
+| `render_s` | seconds spent rendering, including warm-up or compilation |
+| `ms_per_camera_frame` | `render_s` per rendered camera-frame, in milliseconds (padded length) |
+| `memory` | `{"used": bool, "cameras": {name: {"entries": n, "times": [...]}}}`: whether the long-term memory was on, and per camera the frames in its bank at the end of the clip (their times in seconds) |
+
+Raises `ValueError` when views differ in length, view names repeat, `cam_to_world` has a wrong shape, or
+`convention` is unknown.
+
+```python
+out, info = model.render(
+    views=[View(rgb=rgb_f, depth=depth_f, ids=ids_f, focal=611.2, cam_to_world=c2w_f, static=True, name="front"),
+           View(rgb=rgb_w, depth=depth_w, ids=ids_w, focal=462.0, cam_to_world=c2w_w, static=False, name="wrist")],
+    references="my_clip/refs", fps=15, convention="opengl", short_side=256, return_info=True)
+front = out["front"]          # (T, 256, 448, 3) uint8 for 16:9 input
+```
+
+## `RobotDLSS.release`
+
+```python
+def release(self) -> None
+```
+
+Returns the GPU memory of the last clip to the driver; the model and the compiled programs stay loaded. `render`
+already frees a clip's inputs and outputs when it ends, but PyTorch keeps the freed memory cached for the next clip.
+Call `release()` between long clips when another program on the same GPU needs that memory.
+
+## `RobotDLSS.render_clip`
+
+```python
+def render_clip(self, clip_dir: str, out_dir: str | None = None, max_frames: int = 0, video: bool = True, **kw)
+```
+
+Loads a clip folder, renders it and, with `out_dir`, writes the result.
+
+| parameter | meaning |
+|---|---|
+| `clip_dir` | a clip folder ([inputs.md](https://allenai.github.io/RobotDLSS/docs/inputs.md#the-clip-folder)) |
+| `out_dir` | when given: `<out_dir>/<camera>.mp4` per camera (or PNG frames) and `<out_dir>/render_info.json` |
+| `max_frames` | render only the first `max_frames` frames; `0` = all |
+| `video` | `True`: mp4; `False`: PNG frames in `<out_dir>/<camera>/000000.png ...` |
+| `**kw` | passed to `render`: `short_side`, `temporal`, `memory`, `max_refs`, `aligned`, `infill`, `reanchor_every_s`, `pad_to`, `on_frame` |
+
+Always returns `(frames, info)` as `render` with `return_info=True`. `times` and `convention` are taken from
+`clip.json`. Passing `times`, `convention` or `return_info` raises
+`TypeError: render_clip takes [...] from the clip folder; do not pass them`.
+
+```python
+res, info = model.render_clip("my_clip", "out/my_clip", short_side=384)
+```
+
+## `load_clip`
+
+```python
+def load_clip(clip_dir: str, max_frames: int = 0) -> Clip
+```
+
+Reads a clip folder into memory. `max_frames`: read only the first frames (`0` = all). Raises `ValueError` when
+`clip.json` has another `format` or cameras differ in frame count, `FileNotFoundError` when a camera has neither
+`rgb/` nor `rgb.mp4`.
+
+```python
+@dataclasses.dataclass
+class Clip:
+    views: list             # list of View, in the order of clip.json
+    references: str         # "<clip_dir>/refs"
+    fps: float
+    times: np.ndarray       # (T,) seconds
+    convention: str         # "opencv" or "opengl"
+    meta: dict              # the parsed clip.json
+```
+
+## `save_clip`
+
+```python
+def save_clip(clip_dir: str, views: list, fps: float, convention: str = "opencv", refs_from: str | None = None,
+              times=None, extra: dict | None = None) -> None
+```
+
+Writes views as a clip folder.
+
+| parameter | meaning |
+|---|---|
+| `clip_dir` | output folder; created when missing |
+| `views` | list of `View`; RGB is written as PNG frames, `depth` as float32, `ids` as uint8, `normal` as float16 |
+| `fps` | frame rate of the frames, in Hz |
+| `convention` | axis convention of the views' `cam_to_world` and `normal`, `"opencv"` or `"opengl"`; stored in `clip.json`, nothing is converted |
+| `refs_from` | an existing reference folder (with `refs.json`); copied to `<clip_dir>/refs` |
+| `times` | optional per-frame times in seconds, length `T`; stored in `clip.json` as `times` |
+| `extra` | additional keys for `clip.json` (your own metadata) |
+
+Raises `ValueError` when instance ids are outside `0..255` (`camera <name>: instance ids must be in 0..255, got ...`)
+or `convention` is unknown. It checks nothing else: run `robotdlss check <clip_dir>` afterwards.
+
+## `save_outputs`
+
+```python
+def save_outputs(res: dict, out_dir: str, fps: float, video: bool = True, info: dict | None = None) -> None
+```
+
+Writes the dictionary returned by `render`: `<out_dir>/<name>.mp4` (H.264; needs PyAV, installed by the extra
+`robotdlss[video]`) or, with `video=False` or without PyAV, PNG frames in `<out_dir>/<name>/`. With `info`, also `<out_dir>/render_info.json`.
+
+## `robotdlss.clip.write_video`
+
+```python
+def write_video(path: str, frames: np.ndarray, fps: float, crf: int = 16) -> None
+```
+
+`(T, H, W, 3)` uint8 to an H.264 mp4 (yuv420p, faststart). Odd sizes are cropped by one pixel.
+
+## `robotdlss.hub`
+
+Where the model files come from. Useful for offline machines.
+
+```python
+MODEL_REPO = "allenai/RobotDLSS"
+FLUX_REPO = "black-forest-labs/FLUX.2-klein-4B"
+MODEL_FILES = ["config.json", "model.safetensors"]
+FLUX_FILES = ["model_index.json", "transformer/*", "vae/*", "scheduler/*"]
+
+def resolve_model(model: str = MODEL_REPO, revision: str | None = None) -> tuple   # (config.json path, model.safetensors path)
+def resolve_flux(flux: str = FLUX_REPO) -> str                                     # local diffusers folder
+```
+
+Both accept a local folder or a Hub repository id and download only the listed files.
+Offline use: download on a machine with network access, copy the folders, pass them to `from_pretrained`.
+
+```bash
+hf download allenai/RobotDLSS config.json model.safetensors --local-dir weights/robotdlss
+hf download black-forest-labs/FLUX.2-klein-4B --include "model_index.json" "transformer/*" "vae/*" "scheduler/*" --local-dir weights/flux2-klein-4b
+```
+
+## Not available yet
+
+- **A frame-by-frame online session for closed-loop use** (planned). `render` takes a whole clip. To render inside
+  a control loop today, call `render` with one-frame views, `temporal=False` and `pad_to=0`; frames are then
+  independent and flicker ([tips.md](https://allenai.github.io/RobotDLSS/docs/tips.md#not-available-yet)).
+- **Off-centre principal point, non-square pixels, lens distortion.** Resample the images first.
+- **Camera parameters for references** other than `camera_of`.
+- **More than 8 references.** More than 5 cameras per call has not been tested.
+- **Training and fine-tuning code.**
+
+## Related pages
+
+- Command line: [cli.md](https://allenai.github.io/RobotDLSS/docs/cli.md)
+- Formats: [inputs.md](https://allenai.github.io/RobotDLSS/docs/inputs.md), [references.md](https://allenai.github.io/RobotDLSS/docs/references.md)
+- Settings and failure modes: [tips.md](https://allenai.github.io/RobotDLSS/docs/tips.md)
+
+---
+
+# Command line
+
+After this page you can validate and render a clip folder from the shell and read every message the tool prints.
+
+```text
+robotdlss render <clip> --out <dir>     render a clip folder to <dir>/<camera>.mp4
+robotdlss check  <clip>                 validate a clip folder without a GPU; writes <clip>/check.jpg
+robotdlss info                          versions, GPU, the Hugging Face cache folder
+```
+
+`python -m robotdlss ...` is the same program. The clip folder is described in
+[inputs.md](https://allenai.github.io/RobotDLSS/docs/inputs.md#the-clip-folder).
+
+## `robotdlss render`
+
+```bash
+robotdlss render my_clip --out out/my_clip
+```
+
+| argument | default | meaning |
+|---|---|---|
+| `clip` | required | the clip folder |
+| `--out DIR` | required | output folder |
+| `--short-side N` | `256` | render resolution (256 fastest; 384 / 512 sharper) |
+| `--speed {fast,balanced,exact,reference}` | `fast` | execution path ([python-api.md](https://allenai.github.io/RobotDLSS/docs/python-api.md#robotdlssfrom_pretrained)) |
+| `--per-frame` | off | render every frame on its own (no temporal context) |
+| `--no-memory` | off | do not use the long-term memory: each frame reads only the first and the previous output frame ([tips.md](https://allenai.github.io/RobotDLSS/docs/tips.md#long-clips)) |
+| `--max-frames N` | `0` | read, check and render only the first `N` frames; `0` = all |
+| `--png` | off | write PNG frames instead of mp4 |
+| `--model PATH_OR_ID` | `allenai/RobotDLSS` | local folder or Hub id of the RobotDLSS weights |
+| `--flux PATH_OR_ID` | `black-forest-labs/FLUX.2-klein-4B` | local folder or Hub id of FLUX.2 [klein] 4B |
+| `--revision REV` | none | revision (branch, tag, commit) of the weights repository |
+| `--device DEV` | `cuda` | torch device |
+| `--max-refs N` | `8` | use at most this many references, in the order of `refs.json` |
+| `--no-infill` | off | do not fill pixels without geometry from the references |
+| `--no-aligned` | off | do not use same-camera photos (`camera_of`) as aligned frames |
+| `--reanchor-every-s N` | none | render a new anchor frame every `N` seconds |
+| `--pad-to N` | 64 with `--speed fast`, else none | pad clips to a multiple of `N` frames; `0` = no padding |
+
+What it does:
+
+1. Runs the validation of `robotdlss check` on the frames it will render (without the sheet). With any `PROBLEM` it
+   prints `fix the problems above (or see docs/inputs.md), then render again` and exits with code 1.
+2. With `--speed fast`, prints
+   `[robotdlss] speed fast: the first clip of a new picture size compiles for a few minutes (use --speed balanced for a quick test)`.
+3. Loads the model. The first use downloads the model files.
+4. Renders all cameras of the clip together and writes:
+   - `<out>/<camera>.mp4` (H.264; needs PyAV, the extra `robotdlss[video]`), or with `--png` or without PyAV
+     `<out>/<camera>/000000.png, ...`;
+   - `<out>/render_info.json` (the `info` dictionary of [python-api.md](https://allenai.github.io/RobotDLSS/docs/python-api.md#robotdlssrender)). Check its
+     `aligned` and `refs_without_their_camera` lists: a misspelt `camera_of` shows up in the second one.
+5. Prints `[robotdlss] wrote <out>: {<camera>: [T, h, w, 3]}, <ms> ms per camera-frame (includes warm-up on the first clip)`.
+
+Exit code 0 on success.
+
+Examples:
+
+```bash
+robotdlss render examples/lab_clip --out out/test --speed balanced --max-frames 16 --png   # quick look
+robotdlss render my_clip --out out/my_clip --short-side 512 --speed balanced               # sharper
+robotdlss render my_clip --out out/my_clip --speed balanced                               # long clip: one call, memory on
+robotdlss render my_clip --out out/my_clip --speed balanced --reanchor-every-s 10          # long clip, content changes a lot
+robotdlss render my_clip --out out/my_clip --model weights/robotdlss --flux weights/flux2-klein-4b   # offline
+```
+
+The default `--speed fast` compiles for a few minutes on the first clip of a process. Each `robotdlss render` call is
+a new process, so use `--speed balanced` for single clips and the Python API with one long-lived process for batches
+([tips.md](https://allenai.github.io/RobotDLSS/docs/tips.md#batch-rendering-with-speedfast)).
+
+## `robotdlss check`
+
+```bash
+robotdlss check my_clip
+```
+
+| argument | meaning |
+|---|---|
+| `clip` | the clip folder |
+| `--no-sheet` | do not write `check.jpg` |
+
+No GPU and no model files are needed. It loads the whole clip, prints `note` and `PROBLEM` lines, writes
+`<clip>/check.jpg`, and ends with `OK: 0 problem(s)` or `NOT OK: <n> problem(s)`. Exit code 0 when there is no
+problem, 1 otherwise.
+
+Example output:
+
+```text
+  note     2 camera(s), 96 frames, 15 fps, convention opengl
+  note     camera front: depth 0.52..2.31 m, 0% without a hit
+  note     camera front: ids [0, 1, 10, 11]
+  note     camera wrist: depth 0.01..1.87 m, 3% without a hit
+  note     camera wrist: nearest depth 6.2 mm (fine for a wrist camera; check the unit otherwise)
+  note     camera wrist: ids [0, 1, 10, 11]
+  wrote    my_clip/check.jpg (frame 0 of every camera with id outlines, then the references)
+OK: 0 problem(s)
+```
+
+### `PROBLEM` lines (must be fixed)
+
+| message | fix |
+|---|---|
+| `camera X: rgb must be (T, H, W, 3) uint8, got ...` | write 8-bit RGB frames |
+| `camera X: depth (...) does not match rgb (...)` | depth must have the frame count and size of the RGB |
+| `camera X: depth range A..B does not look like metres` | frame 0 has valid depth above 100 m or below 1 mm: convert to metres; set far or missing pixels to 0 |
+| `camera X: depth has no valid pixel in frame 0` | depth is all 0 / inf / nan: wrong key, wrong unit or an empty buffer |
+| `camera X: ids must be (T, H, W) uint8, got ...` | cast after mapping into 0..255 |
+| `camera X: ids [...] are reserved (use 0 background, 1 robot, 10..254 objects, 255 unknown)` | move those objects to 10 or above |
+| `camera X: a moving camera needs one cam_to_world per frame, (T, 4, 4)` | store a pose per frame, or set `"static": true` when the camera is fixed |
+| `<clip>/refs/refs.json is missing: at least one reference photo is needed` | add references ([references.md](https://allenai.github.io/RobotDLSS/docs/references.md)) |
+| `refs.json lists no reference` | add at least one entry |
+| `reference 'F': file not found` | path is relative to `refs/` |
+| `reference F: kind must be frame \| overview \| crop \| isolated, got ...` | fix `kind` |
+| `reference F: an object photo needs 'iid' and 'mask'` | add both for `crop` and `isolated` |
+| `reference F: mask 'M' not found` / `iid_map 'M' not found` | fix the path |
+| `reference F: camera_of 'C' is a moving camera (only a static camera can have an aligned photo; remove camera_of)` | remove `camera_of` and give the photo as `overview`, or set `"static": true` if the camera really is fixed |
+| `reference F: a camera_of photo must have the camera's aspect ratio (WxH vs WxH)` | crop the photo to the camera's aspect ratio (within 1 %) and field of view |
+
+### `note` lines (read and decide)
+
+| message | meaning |
+|---|---|
+| `N camera(s), T frames, F fps, convention C` | summary; confirm the convention |
+| `camera X: depth A..B m, P% without a hit` | range of valid depth in frame 0; compare with the real scene size |
+| `camera X: nearest depth D mm (fine for a wrist camera; check the unit otherwise)` | valid depth below 1 cm in frame 0; expected only when something is right in front of the lens |
+| `camera X: no depth (rendering works, geometry cues are weaker)` | export depth when you can; without depth there is also no in-fill for this camera |
+| `camera X: ids [...]` | ids found in a sample of frames; confirm robot = 1 and one id per object |
+| `camera X: no instance ids (references are matched by content only)` | export ids when you can |
+| `camera X: no focal length (a 60 degree horizontal field of view is assumed)` | set `focal` in `clip.json` |
+| `camera X: no cam_to_world (no camera rays)` | supported, weaker mode: no ray geometry across cameras and references; a static camera still uses its aligned frame ([inputs.md](https://allenai.github.io/RobotDLSS/docs/inputs.md#without-camera-poses)). Add poses when you know them |
+| `N references: only the first 8 are used (order them by usefulness)` | reorder or remove entries |
+| `reference F: no iid_map (the whole photo counts as unknown, id 255)` | add an id map to scene photos |
+| `reference F: camera_of 'C' is not a camera of this clip [...]; it is used as a scene overview` | fine when you render a subset of the cameras with a shared reference folder; otherwise fix the camera name, because the photo is not used as an aligned frame |
+| `objects without a reference (ids [...]): they are rendered from the scene photos only` | add close-ups for these object ids |
+| `reference ids [...] do not appear in the simulated frames that were checked` | a mislabelled reference, or an object that is not in this clip (object ids 10..254 only) |
+| `no check sheet (...)` | the sheet could not be drawn; the reason is in brackets |
+
+### What the check does not cover
+
+- The axis convention of the camera poses. Run the projection test in [inputs.md](https://allenai.github.io/RobotDLSS/docs/inputs.md#verify-the-camera).
+- Depth and ids beyond a sample: the depth range is read from frame 0, the ids from about 8 frames.
+- Whether a `camera_of` photo is really pixel-aligned with its camera. Only the aspect ratio is tested; look at
+  `check.jpg`.
+- Whether references agree with each other.
+
+### Reading `check.jpg`
+
+- Top row: frame 0 of every camera. Each instance other than background (0) and unknown (255) has a coloured
+  outline and its id number.
+- Rows below: the first 8 references, four per row, with the outline of their mask or id map.
+
+Confirm:
+
+1. Outlines sit exactly on the robot and the objects in the simulated frames (ids belong to the same frame as the
+   RGB).
+2. The robot is `1` everywhere.
+3. Each object has the same number in the simulated frame and in its references.
+4. Masks cover the whole object and nothing else.
+5. A `camera_of` photo shows the same viewpoint as the camera's frame above it.
+
+## `robotdlss info`
+
+```bash
+robotdlss info
+```
+
+Prints the versions of `robotdlss`, Python and torch, whether CUDA is available, the name and memory of GPU 0, the
+folder where model files are cached, and the versions of `diffusers`, `transformers`, `peft`, `safetensors`, `triton`
+and `av`. Exit code 0.
+
+```text
+robotdlss 0.2.0, python 3.12.8
+torch 2.13.0+cu129, cuda available True
+gpu NVIDIA H100 80GB HBM3, 79 GiB
+model files are cached under /home/me/.cache/huggingface/hub
+diffusers 0.39.0
+transformers 4.57.6
+peft 0.21.0
+safetensors ...
+triton 3.7.1
+av ...
+```
+
+The versions shown are the tested ones. `transformers` must be below 5. `av: not installed` only means that results
+are written as PNG frames; any other `<package>: not installed` line means the installation is incomplete
+([troubleshooting.md](https://allenai.github.io/RobotDLSS/docs/troubleshooting.md)).
+
+---
+
+# The RobotDLSS-MolmoSpaces dataset
+
+After this page you know what the dataset contains, can download a few houses of it, and know where the full
+description is.
+
+Dataset: [`allenai/RobotDLSS-MolmoSpaces`](https://huggingface.co/datasets/allenai/RobotDLSS-MolmoSpaces) on the
+Hugging Face Hub. The dataset card there is the complete reference; this page is a summary.
+
+## What it is
+
+The MolmoBot pick-and-place demonstrations (source:
+[`allenai/molmobot-data`](https://huggingface.co/datasets/allenai/molmobot-data), config
+`FrankaPickAndPlaceOmniCamConfig`), with the camera frames re-rendered from simulation to a realistic appearance by
+RobotDLSS. Actions, states and file names are those of the source data, so it replaces the simulator frames when
+training a MolmoBot policy for a real robot.
+
+| item | value |
+|---|---|
+| episodes | 521,555 (516,131 train + 5,424 held-out `val`) from 91,756 houses |
+| appearance copies | 2 per episode (`appearance_0`, `appearance_1`): same motion, independently drawn look |
+| cameras | 2 per copy: external `randomized_zed2_analogue_1` and wrist `wrist_camera_zed_mini` |
+| video | H.264, 624 x 352, same file names and frame counts as the source |
+| trajectories | the original `trajectories_*.h5` files, unmodified |
+| size | about 1.26 TB |
+| reference examples | for a 1 % sample of the episodes: all reference images, masks and the simulator views they were made from |
+
+How it was made: each episode was replayed in the MolmoSpaces simulator to obtain depth and instance segmentation
+for both cameras. For each appearance copy, seven reference images were prepared: three views of the scene at the
+first step, edited to the drawn appearance with FLUX.2 [klein] 4B; three object close-ups; one photo of a real
+Franka FR3 with a Robotiq 2F-85 gripper. RobotDLSS then rendered both cameras jointly. The recipe for the references
+is described in [references.md](https://allenai.github.io/RobotDLSS/docs/references.md#references-without-real-photos).
+
+## Things to know before using it
+
+- **Effective resolution is 448 x 256**, upsampled to 624 x 352.
+- **Effective frame rate is 7.5 fps.** Files keep the original frame count and 15 fps timing, but only even frames
+  were rendered; every odd frame repeats the frame before it.
+- **Only two of the six sensors are included.** The h5 files still name the videos of the other four sensors; those
+  files are not in this dataset. Configure the loader to read only the two cameras above.
+- **Not every trajectory of an h5 file is released** (about 4 % were dropped by a replay check). Use the episode
+  index or the `valid_trajectory_index.json` that `tools/extract.py` writes.
+- **`val` is this dataset's own held-out split**, taken from the source's train split.
+- The dataset is meant for policies that run on real cameras. It is not a better training set for evaluation in
+  simulation; the dataset card gives the numbers for both.
+
+## Structure
+
+```text
+trajectories/{train,val}_shards/<NNNNN>.tar     h5 files, stored once
+appearance_0/{train,val}_shards/<NNNNN>.tar     mp4s of copy 0
+appearance_1/{train,val}_shards/<NNNNN>.tar     mp4s of copy 1
+<family>/{train,val}_pkgs-*.parquet             byte offsets of every house package
+refs_sample/shards/<NNNNN>.tar                  reference-image examples (1 %)
+index/episodes/{train,val}-*.parquet            one row per episode
+index/files.parquet, index/shards.parquet       sizes and sha256
+index/summary.json                              totals and quality aggregates
+records/appearance_<c>/<split>-<NNNNN>.parquet  full render record per episode
+tools/download.py  tools/extract.py  tools/verify.py
+```
+
+A shard is a plain tar. Each member is one house, `part<k>_house_<i>.tar.zst`. The same shard id holds the same
+houses in `trajectories/`, `appearance_0/` and `appearance_1/`. The package tables give byte offsets, so one house
+can be fetched with one HTTP range request.
+
+The episode index has one row per episode: location, task text, and for each copy the drawn appearance, replay
+fidelity, reference checks and render facts.
+
+```python
+from datasets import load_dataset
+
+episodes = load_dataset("allenai/RobotDLSS-MolmoSpaces", "episodes", split="val")
+print(episodes[0]["key"], episodes[0]["task"])
+```
+
+## Download a few houses
+
+```bash
+uv pip install huggingface_hub pyarrow zstandard requests
+
+# the tools
+hf download allenai/RobotDLSS-MolmoSpaces --repo-type dataset --include "tools/*" --local-dir rdlss_molmospaces
+cd rdlss_molmospaces
+
+# 20 houses (about 250 MB), fetched with range requests, no shard download
+python tools/extract.py --remote --out data --max-houses 20
+```
+
+Larger parts:
+
+```bash
+python tools/download.py --out repo --split val          # see --help: --families, --part, --max-shards
+python tools/extract.py  --repo repo --out data
+python tools/verify.py   --repo repo --data data         # sha256 of every extracted file
+```
+
+`extract.py` restores one tree per appearance copy in the layout the MolmoBot loader reads:
+
+```text
+data/appearance_0/part0/train/house_123/trajectories_batch_5_of_20.h5
+data/appearance_0/part0/train/house_123/episode_00000000_randomized_zed2_analogue_1_batch_5_of_20.mp4
+data/appearance_0/part0/train/house_123/episode_00000000_wrist_camera_zed_mini_batch_5_of_20.mp4
+data/appearance_0/part0/train/valid_trajectory_index.json
+data/appearance_1/...                           the second copy, same structure
+```
+
+## Reference examples
+
+`refs_sample/` shows the whole chain for 1 % of the episodes: simulator view, edited reference images with id maps
+and masks, `refs.json`. Use them as worked examples for [references.md](https://allenai.github.io/RobotDLSS/docs/references.md).
+
+## Licence
+
+Open Data Commons Attribution License (ODC-BY) 1.0, the licence of the source data; attribute both datasets. Some
+scenes contain assets under non-commercial licences; the dataset card explains how to filter them. Please also cite
+MolmoBot and MolmoSpaces, the source of the trajectories.
+
+DLSS is a trademark of NVIDIA Corporation. This project is not affiliated with or endorsed by NVIDIA.
+
+## Related pages
+
+- How the references were generated: [references.md](https://allenai.github.io/RobotDLSS/docs/references.md#references-without-real-photos)
+- Rendering your own data: [quickstart.md](https://allenai.github.io/RobotDLSS/docs/quickstart.md)
+
+---
+
+# Re-render a MuJoCo dataset
+
+After this page you can turn a whole MuJoCo dataset in the MolmoSpaces layout into photorealistic videos with
+RobotDLSS, check the result, and get a new split that training code can read like the original one.
+
+The workflow lives in the folder `rerender/` of this repository and runs as `python -m rerender <command>` from the
+repository root. It is derived from the pipeline we used to re-render a 13,590-episode dataset (2.0 M frames, 5
+cameras, 2 appearance copies) on 64 H100s.
+
+## What it does
+
+Every episode of a MuJoCo dataset stores the full simulation state of every frame and the compiled model it was
+recorded with. That is all RobotDLSS needs besides reference pictures, so nothing has to be simulated again:
+
+1. **Replay.** For every frame, `mj_setState` and `mj_forward` restore the recorded state exactly. MuJoCo then renders,
+   for every recorded camera, the planar depth in metres and the segmentation. A small rule table turns body names
+   into RobotDLSS instance ids (robot 1, objects 10 and up, background 0). The RGB input is the recorded video itself.
+2. **References.** For each episode and each *appearance copy*, the first frame of the recorded cameras and a few
+   virtual close-ups of the task objects are edited into "photos" by
+   [FLUX.2 [klein] 4B](https://huggingface.co/black-forest-labs/FLUX.2-klein-4B). Every copy draws its own look
+   (table, walls, floor, lighting, object colours) from a seed, so two copies of one episode look different but each
+   copy is consistent. Automatic checks drop edits that moved the layout or disagree in colour. A photo of the real
+   robot is added. The result is a normal reference folder ([references.md](https://allenai.github.io/RobotDLSS/docs/references.md)).
+3. **Rendering.** All cameras of the episode are rendered together in one streaming call with the long-term memory
+   on, at short side 256, with `speed="fast"`.
+4. **Writing.** The output is upsampled to the recorded size and written as H.264 with the recorded file names,
+   frame counts and frame rate. The other files of the episode folder (h5, records, depth videos) are hard-linked.
+5. **New split.** After the run, `python -m rerender split` writes split folders in the layout of the source split
+   that point at the re-rendered episodes.
+
+A local launcher runs one worker per GPU. Workers coordinate through files in the output folder, so a run can be
+stopped, resumed after a crash, or spread over several machines that share a filesystem.
+
+## The dataset format it reads
+
+A **split folder**:
+
+```text
+<split>/split-manifest.json                 metadata; copied into the new split with a "rerender" block added
+<split>/stats.json                          action / state statistics; copied unchanged
+<split>/train/<key> -> <episode folder>     one link per episode
+<split>/train/valid_trajectory_index.json   {"<key>": {"<key>/trajectories_<batch>.h5": {"traj_0": <frames>}}}
+<split>/val/...                             the same for validation episodes
+```
+
+An **episode folder**:
+
+| file | what is read |
+|---|---|
+| `trajectories_<batch>.h5` | `traj_0/obs/sensor_param/<camera>/{intrinsic_cv, extrinsic_cv, cam2world_gl}` per frame, `traj_0/obs/sensor_data/<camera>` (the video file name), `traj_0/obs_scene` (task description, `policy_dt_ms`), `traj_0/obs/agent/qpos` (frame count), `traj_0/obs/extra/robot_base_pose` |
+| `trajectories_<batch>.yield.json` | which simulation seed was saved as `traj_0`, `traj_1`, ... |
+| `episode_..._<camera>_<batch>.mp4` | the recorded RGB of every camera, one frame per h5 step |
+| `extras/seed_<seed>/states.npz` | `states` (T, n): MuJoCo's full integration state per frame, `state_spec` |
+| `extras/seed_<seed>/model.mjb.gz` or `model.mjb` | the compiled model of that episode |
+| `extras/seed_<seed>/result.json` | `prompt`, `mujoco_version`, distractor categories (optional) |
+
+Cameras: every camera that has both a `sensor_param` entry and a video (or the preset's list). The camera model must be
+a centred pinhole with square pixels (`fx = fy`, principal point at the image centre); `check` verifies this. Cameras
+may differ in resolution; each is replayed and written at the size of its recorded video.
+
+If the links of a split point to a path that is mounted elsewhere on your machine, map the prefix with
+`--path-map /old/prefix=/new/prefix`.
+
+## Install
+
+From a clone of this repository, in the environment where `robotdlss` is installed ([quickstart.md](https://allenai.github.io/RobotDLSS/docs/quickstart.md)):
+
+```bash
+pip install -e ".[video,rerender]"
+pip install "mujoco==3.17.0"        # exactly the version in the episodes' result.json "mujoco_version"
+```
+
+- **MuJoCo version.** A binary `model.mjb` loads only in the MuJoCo version that wrote it. Install that version;
+  `check` reports a mismatch with the `pip` line to fix it.
+- **Headless rendering.** The replay renders off-screen with EGL: `export MUJOCO_GL=egl` on a machine with an NVIDIA
+  GPU (the launcher sets it, with `MUJOCO_EGL_DEVICE_ID` for each worker's GPU). Without a GPU, `check` also runs
+  with Mesa's software EGL (`MUJOCO_GL=egl EGL_PLATFORM=surfaceless`) or with `MUJOCO_GL=osmesa`, slowly.
+- **FLUX.2 [klein] 4B, complete.** The reference edits need the full pipeline, including the text encoder (about 15
+  GB in bf16 together), not only the parts the renderer downloads. It is fetched from the Hugging Face Hub on first use, or
+  pass a local folder with `--editor`. Its licence is Apache-2.0.
+- The extra `rerender` installs `h5py`; `video` installs PyAV, which writes the mp4 files.
+
+## Step by step
+
+Set two variables for the commands below:
+
+```bash
+SPLIT=/data/my-split           # the split folder
+OUT=/data/my-split-rerender    # the output folder (new, on a filesystem every worker can write)
+```
+
+### 1. Check one episode (no GPU needed)
+
+```bash
+python -m rerender list  --split $SPLIT
+python -m rerender check --split $SPLIT --out $OUT/_check
+```
+
+`check` replays the first, middle and last frame of an episode (the first one of the split, or `--episode <key>`)
+and compares them with the recorded video. It prints JSON:
+
+- `cameras`: per camera whether it is static, the axis convention found for its pose field, the focal length;
+- `instances`: which bodies became objects, with their ids, roles and names;
+- `nouns`: the words used for the object to move and the receptacle in the edit prompts;
+- `alignment`: per camera the PSNR and edge recall of the replay against the recorded video. A correct replay gives
+  about 30 to 37 dB and an edge recall of 0.97 or more (the replay uses MuJoCo's default lighting, so it is not
+  identical to the recording);
+- `problems`: anything that will make the run fail or look wrong.
+
+Open `$OUT/_check/check.jpg`: per camera the recorded frame, the replayed frame, the instance ids and the depth. The
+robot must be white-grey in the id picture, the objects coloured, the walls and floor black.
+
+### 2. Look at the references of a few episodes
+
+```bash
+python -m rerender run --split $SPLIT --out $OUT --copies 0,1 --gpus 0 --max-episodes 4 --refs-only
+```
+
+`--refs-only` writes the reference folders to `$OUT/_side/copy<k>/<key>/` and renders nothing. Look at a few of them:
+three scene frames with the copy's look, three object close-ups, one robot photo. `refs.json["record"]` lists the
+look that was drawn and every check result.
+
+### 3. Smoke test: a few episodes on one GPU
+
+```bash
+python -m rerender run --split $SPLIT --out $OUT --copies 0,1 --gpus 0 --max-episodes 4 --refs-from $OUT/_side
+python -m rerender compare --out $OUT --page $OUT/_compare --copies 0,1
+```
+
+`--refs-from $OUT/_side` reuses the references of step 2 (the same four episodes: the episode order is fixed);
+leave it out to make them in the same run. The first
+episode takes a few minutes longer: `speed="fast"` compiles its programs once per process. Open
+`$OUT/_compare/index.html` in a browser: per episode one video with a row per camera and a column per version
+(recorded, copy 0, copy 1), and the references each copy used.
+
+### 4. The full run
+
+```bash
+python -m rerender run --split $SPLIT --out $OUT --copies 0,1 --gpus all
+```
+
+- **Progress:** `python -m rerender status --out $OUT` (finished episodes, frames, failures, speed). Per episode:
+  `$OUT/_done/<key>.json` (timings, references, render info); logs in `$OUT/_logs/worker<i>.log`.
+- **Stop:** `touch $OUT/_control/STOP`. Every worker finishes its current episode and exits. Delete the file to
+  continue later with the same command.
+- **Resume:** run the same command again. Finished episodes are skipped; an episode that was in progress when a
+  worker died is claimed again. The launcher also restarts a worker process that crashed (`--max-restarts`, default
+  3).
+- **Failures:** `$OUT/_failed/<key>.json` holds the last traceback. An episode is attempted `--tries` times (default
+  2). To retry failures after fixing the cause, delete their files in `_failed/` and run again, or pass
+  `--episodes k1,k2`.
+
+### 5. The new split
+
+```bash
+python -m rerender split --out $OUT --split $SPLIT --out-base /data --name my-split-rerender --copies 0,1
+```
+
+This writes `/data/my-split-rerender-c0`, `-c1` (one per copy) and `-all` (both copies; link names end in `__c0`,
+`__c1`). Each has `train/` and `val/` with one link per finished episode, `valid_trajectory_index.json`, the source
+`stats.json` (actions and states are unchanged) and `split-manifest.json` with a `rerender` block that lists
+missing episodes. It also decodes the videos of 20 random episodes and compares their frame counts with the h5.
+
+## Output layout
+
+```text
+$OUT/copy<k>/<key>/                 re-rendered videos (recorded names, frame counts, frame rate) + linked h5,
+                                    records and videos that were not re-rendered (e.g. depth videos)
+$OUT/_side/copy<k>/<key>/           the reference folder of that copy (refs.json + pictures)
+$OUT/_done/<key>.json               one record per finished episode
+$OUT/_failed/<key>.json             the last error of an episode
+$OUT/_claims/  _logs/  _qa/  _control/STOP
+```
+
+`--files copy` copies instead of hard-linking (hard links need the same filesystem). `--link-extras` also links
+`extras/` (states and model), for consumers that need them.
+
+## Your own dataset: presets and instance ids
+
+Which cameras are rendered and how bodies become instance ids is set by a preset, a small JSON file. The built-in
+`molmospaces` preset (`rerender/presets/molmospaces.json`) covers MolmoSpaces task scenes:
+
+```json
+{
+  "name": "molmospaces",
+  "cameras": ["droid_shoulder_light_randomization", "wrist_camera_zed_mini", "randomized_zed2_analogue_1",
+              "randomized_zed2_analogue_2", "randomized_gopro_analogue_1"],
+  "scene_views": ["droid_shoulder_light_randomization", "randomized_gopro_analogue_1",
+                  "randomized_zed2_analogue_1", "randomized_zed2_analogue_2"],
+  "ids": [
+    {"match": "^robot_0/", "id": 1, "role": "robot"},
+    {"match": "^target_object/", "id": 10, "role": "pickup"},
+    {"match": "^support_object/", "id": 11, "role": "receptacle"},
+    {"match": "^support_object_(\\d+)/", "id": 11, "add_group": 1, "role": "object"},
+    {"match": "^workspace_table/", "id": 40, "role": "support"}
+  ],
+  "default_id": 0,
+  "robot_description": "The robot is a real white Franka Panda arm with a black Robotiq two-finger gripper.",
+  "robot_photos": "robot_photos/franka_robotiq"
+}
+```
+
+| key | meaning |
+|---|---|
+| `cameras` | cameras to render, in this order (the first one's pose at frame 0 is the world origin of the model); `null` = every camera with a video |
+| `scene_views` | static cameras whose first frame may become a scene reference; `null` = every static camera |
+| `ids` | rules matched against each geom's **root body** name; the first match wins. `id` is the RobotDLSS id; `add_group: n` adds the number captured by regex group `n` (numbered bodies). `role`: `robot`, `pickup` (the object the task moves), `receptacle`, `object`, `support` (the surface the objects stand on; its colour is kept equal across the scene references) |
+| `default_id` | id of every other body: `0`, modelled background |
+| `near_m`, `far_m` | depth clip planes in metres (default 0.005 and 80) |
+| `robot_description` | one sentence about the robot for the edit prompts |
+| `robot_photos` | the default robot photo folder ([References](#references)), relative to the preset file or to `rerender/`; leave it out for none |
+
+Write your own file and pass it with `--preset my_preset.json`. Run `check` until `instances` lists the right bodies
+and `check.jpg` shows the robot and objects in the id picture.
+
+Object names in the prompts come from `--categories ids.json` (`{"<asset uid>": "<category>"}`, the uid being the
+last part of the root body name) when you have such a table, else from the task prompt ("put the apple on the book":
+the first "the X" is the object to move, the last "the Y" the receptacle).
+
+## References
+
+Each copy gets seven references of fixed sizes, so that `speed="fast"` compiles one program for every episode:
+
+| # | reference | how it is made |
+|---|---|---|
+| 1-3 | scene frames | the first frame of three static cameras, edited by FLUX.2 [klein]: the first with the full look prompt, the others with the first edit as a second input image ("same room, same materials"). Each carries the simulated id map and is the aligned frame (`camera_of`) of its camera |
+| 4-6 | object close-ups | virtual cameras aimed at the object to move, the receptacle and the nearest other object, edited one by one, cut to a square around the object, with its mask and id |
+| 7 | robot | one of the robot photos, cut to the robot and padded to a square, with its mask and id 1 |
+
+Checks, recorded in `refs.json["record"]`:
+
+- **Layout:** the share of the simulated view's edges that are still present in the edit (edge recall, 4 px
+  tolerance). A scene frame below 0.45 loses its id map; a close-up below 0.55 is edited again with another seed, then
+  dropped.
+- **Table colour:** the support surface must have the same chroma in all scene frames (median CIELAB a\*b\*
+  distance at most 20). A frame that still disagrees after two re-edits is replaced by the first frame again.
+- **Object colour:** each close-up must match the same object in the scene frames (chroma at most 20, lightness at
+  most 35 apart). A close-up that fails is replaced by a cut of the object from the scene frame where it is largest.
+
+**Robot photos.** The robot reference is a real photo of the robot. The `molmospaces` preset uses two photos that
+ship with the workflow, `rerender/robot_photos/franka_robotiq/`: a real Franka Research 3 arm with a Robotiq 2F-85
+gripper, the robot of the MolmoSpaces scenes. Each copy uses one of them, chosen by its seed. If your robot looks
+different, give a folder in the same format with photos of yours:
+
+```text
+my_robot_photos/
+  refs.json            {"refs": [{"file": "arm_left.jpg", "kind": "crop", "mask": "arm_left_mask.png", "iid": 1},
+                                 {"file": "arm_top.jpg", "kind": "crop", "mask": "arm_top_mask.png", "iid": 1}]}
+  arm_left.jpg, arm_left_mask.png, ...
+```
+
+and pass `--robot-refs my_robot_photos/`, or set `robot_photos` in your preset. Two to four photos of the arm and
+gripper from different sides, in a pose similar to the episodes, with single-channel PNG masks (255 on the robot).
+Photos labelled with an `iid_map` (robot pixels 1) also work. With `--robot-refs none`, or a preset without
+`robot_photos`, the robot reference is a cut of the robot from the edited scene frame where it is largest. That keeps
+every episode renderable, but an edited robot is often wrong in detail; real photos give a more faithful robot.
+
+**Reusing references.** `--refs-from <dir>` reads `<dir>/copy<k>/<key>/refs.json` instead of generating, for example
+to re-render with a newer model and the same look, or with references you made yourself.
+
+**Seeds.** All draws are seeded by the episode key and the copy number, so a re-run makes the same references.
+`--seed-salt <text>` changes every draw at once.
+
+## Running on a cluster
+
+All coordination goes through the output folder, so any scheduler works as long as every machine sees the same
+`$OUT` and the dataset. Two ways:
+
+- **One launcher per machine.** On machine `m` of `M`, each with `G` GPUs:
+
+  ```bash
+  python -m rerender run --split $SPLIT --out $OUT --copies 0,1 --gpus all \
+      --worker-offset $((m * G)) --n-workers $((M * G))
+  ```
+
+- **One worker per GPU**, started by the scheduler (for example one task per GPU), each with its own index `w`:
+
+  ```bash
+  CUDA_VISIBLE_DEVICES=<gpu> MUJOCO_EGL_DEVICE_ID=<gpu> MUJOCO_GL=egl \
+      python -m rerender worker --split $SPLIT --out $OUT --copies 0,1 --worker $w --n-workers $N
+  ```
+
+Worker indices only spread the starting points over the episode list; claims prevent double work. Jobs can be added,
+preempted and restarted at any time: a claim older than `--stale-h` hours (default 3) is taken over, and a restarted
+worker with the same index frees its own claims at once. If your jobs are preemptible, let the scheduler retry them.
+
+## Speed and cost
+
+Measured on the 13,590-episode run (H100 80 GB, 5 cameras rendered together at short side 256, upscaled to
+640 x 368, two copies, `speed="fast"`):
+
+| what | number |
+|---|---|
+| rendering | 45 to 47 ms per camera-frame (median 45.2, 90th percentile 47.4) |
+| replay (EGL on the same GPU) | about 4.4 ms per camera-frame and buffer |
+| references | 2 to 4 s per copy (seven FLUX.2 [klein] edits plus checks) |
+| whole run | 2.0 M frames x 5 cameras x 2 copies in about 430 GPU-hours, 6.6 hours on 64 H100s |
+| output | about 16 GiB of H.264 (crf 23) per copy |
+
+The workflow in this repository, run on four episodes of that dataset (128 to 711 frames) on one H100:
+
+| what | number |
+|---|---|
+| loading RobotDLSS and the image editor | about 35 s per worker |
+| first episode of a worker | 2 to 5 minutes longer (compilation) |
+| rendering | 47 to 51 ms per camera-frame |
+| input preparation inside `render` (normals, packing) | 18 to 28 ms per camera-frame, on the CPU |
+| references | 2 to 4 s per copy |
+| peak GPU memory | 45 GiB (RobotDLSS and the image editor in one process) |
+
+Rendering and input preparation run one after the other in the worker's main thread; replay, step-0 views and
+video writing run in parallel threads. Episodes are padded to a multiple of 64 frames, and the padding is rendered
+too: a 70-frame episode costs 128 frames. Plan GPU time from the padded frame count: padded frames x cameras x copies
+x about 75 ms (rendering plus preparation), plus a few seconds per episode and copy for references. Use 80 GB GPUs.
+
+## Known issues and what is handled
+
+- **Camera field names.** In MolmoSpaces h5 files the field `cam2world_gl` holds OpenCV axes (+y down, +z forward),
+  not OpenGL. The workflow compares it with `extrinsic_cv` per camera and uses the convention it finds (`check`
+  prints it as `pose_field`). Without `extrinsic_cv`, declare it with `--pose-convention opencv|opengl`.
+- **Multisampling in segmentation.** GPU EGL renders with 4x MSAA by default, which blends segmentation colours at
+  object edges into wrong geom ids. The replay turns multisampling off.
+- **MuJoCo version.** See [Install](#install).
+- **Long episodes and GPU memory.** Inputs move to the GPU in chunks of 64 frames and outputs return to the host frame
+  by frame, and the renderer's memory is released after every episode; a 711-frame episode with 5 cameras peaked at
+  45 GiB like the short ones. If a worker still runs out of memory on very
+  long episodes, `--recycle-after-frames 448` restarts the worker process after any episode of 448 or more padded
+  frames.
+- **First episode of every worker is slow.** `speed="fast"` compiles for a few minutes; the fixed seven-reference
+  layout keeps it to once per process.
+- **Edits that change the scene.** The image editor sometimes moves or invents objects. The layout check catches most
+  of it; look at a sample of `_side/` folders, or at the compare page, before training on a new dataset.
+- **Videos are compressed.** Outputs are H.264 at crf 23 (`--crf` to change). The recorded RGB is read from the
+  compressed recordings too.
+
+---
+
+# Troubleshooting
+
+After this page you can resolve the common install, GPU, compile, memory and Hub errors.
+
+Start with:
+
+```bash
+python -m robotdlss info
+nvidia-smi --query-gpu=name,memory.total,memory.used,driver_version --format=csv
+```
+
+Wrong-looking output without an error is covered in [tips.md](https://allenai.github.io/RobotDLSS/docs/tips.md) and the symptom table of
+[inputs.md](https://allenai.github.io/RobotDLSS/docs/inputs.md#symptoms-and-causes).
+
+## Install
+
+| error or symptom | cause and fix |
+|---|---|
+| `robotdlss: command not found` | the virtual environment is not active, or the package is not installed. `source .venv/bin/activate`, or use `python -m robotdlss` |
+| `ModuleNotFoundError: No module named 'robotdlss'` | run `uv pip install -e ".[video]"` from the repository root, inside the environment |
+| `info` prints `torch is not installed` | `uv pip install torch==2.13.0 --index-url https://download.pytorch.org/whl/cu129` |
+| `info` prints `cuda available False` | CPU-only torch build, no GPU, or a driver problem. Reinstall torch from the `cu129` index; check `nvidia-smi` |
+| `info` prints `<package>: not installed` for `diffusers`, `transformers`, `peft` or `safetensors` | incomplete install: `uv pip install -e ".[video]"` again |
+| `info` prints `triton: not installed` | Triton comes with the Linux CUDA builds of torch and is needed for `speed="fast"` only. Reinstall torch from the `cu129` index, or use `balanced` |
+| `info` prints `av: not installed` | optional; without it results are written as PNG frames instead of mp4. Install the extra: `uv pip install -e ".[video]"`, or `uv pip install av` |
+| errors inside `transformers` after an upgrade, or `info` shows transformers 5.x | transformers below 5 is required for now: `uv pip install "transformers>=4.57,<5"` |
+| `git` asks for a password or fails with `Repository not found` during `uv pip install "robotdlss[video] @ git+https://..."` | a typo in the URL: it is `https://github.com/allenai/RobotDLSS`. Without git access from this machine, clone or download the repository elsewhere and install from the folder |
+| `ImportError: libGL.so.1` when importing `cv2` | another package installed the non-headless OpenCV over the headless one: `uv pip uninstall opencv-python && uv pip install --reinstall opencv-python-headless` |
+
+Tested versions: Python 3.12, torch 2.13.0 (`cu129`), triton 3.7.1, diffusers 0.39.0, transformers 4.57.6,
+peft 0.21.0. The package accepts Python 3.10 or newer and torch 2.6 or newer; when something fails inside these
+libraries, try the tested versions first.
+
+## Hub access and downloads
+
+| error pattern | cause and fix |
+|---|---|
+| `401 Client Error`, `RepositoryNotFoundError` or `Repository Not Found` for `allenai/RobotDLSS` | a typo in the repository id, or an invalid or expired token: the repositories are public and need no login, but a bad token is still sent. `unset HF_TOKEN` or run `hf auth logout`, then retry |
+| `GatedRepoError` or `403` for `black-forest-labs/FLUX.2-klein-4B` | open the model page on the Hub with the same account and accept its terms |
+| `FileNotFoundError: RobotDLSS model files not found: [...]` | `--model` / `model=` is a local folder without `config.json` and `model.safetensors` |
+| `FileNotFoundError: <folder>: no transformer/ folder (expected a diffusers layout of FLUX.2 [klein] 4B)` | `--flux` / `flux=` is a local folder that is not the diffusers layout; it needs `transformer/`, `vae/`, `scheduler/` |
+| download stalls or the disk fills up | about 13 GB go to the Hugging Face cache; `robotdlss info` prints the folder. Set `HF_HOME=/path/with/space` before the first run |
+| `examples/lab_clip` does not exist | the example clip is not in the git repository: `hf download allenai/RobotDLSS examples/lab_clip.tar --local-dir .` then `tar xf examples/lab_clip.tar -C examples/` |
+| no network on the GPU machine | download elsewhere and pass local folders ([python-api.md](https://allenai.github.io/RobotDLSS/docs/python-api.md#robotdlsshub)) |
+
+Never paste a token into a chat or commit it to a file. `hf auth login` stores it for you.
+
+## Loading the weights
+
+| error pattern | cause and fix |
+|---|---|
+| `RuntimeError: weights do not match the model: N missing / M unexpected keys, e.g. ...` | code and weights are from different releases, for example a package older than 0.2.0 with the current weights (the unexpected keys start with `generator.mem_`, the long-term memory). Update the repository (`git pull`, then `pip install -e .`) and do not pin an old `revision` |
+| `RuntimeError: conditioning tokens (...) do not fit the head (...)` | same cause |
+| `ValueError: speed 'x': one of ('fast', 'balanced', 'exact', 'reference')` | typo in `speed` |
+
+## GPU and compilation
+
+| error or symptom | cause and fix |
+|---|---|
+| the first clip takes minutes with `speed="fast"` | expected: `torch.compile` (about 3 minutes for the example clip). Compilation runs on the CPU: on a machine whose CPUs are busy with other jobs it took 30 minutes in our tests. Use `speed="balanced"` for tests, and reserve CPU cores for the job on shared clusters |
+| every clip takes minutes with `fast` | each clip has a new layout (size, number of cameras, references, length). Keep them fixed ([tips.md](https://allenai.github.io/RobotDLSS/docs/tips.md#batch-rendering-with-speedfast)), or use `balanced` |
+| `fast` becomes slow after a few clips with different layouts (torch may print recompilation warnings) | the per-process limit of compiled variants is reached. One layout per process |
+| `RuntimeError: CUDA error: device kernel image is invalid` on a Blackwell GPU | NVIDIA driver older than 580 with a CUDA 13 assembler. The package pins Triton's bundled CUDA 12 `ptxas` automatically (log line `[robotdlss] Triton ptxas pinned to ...`). If the line is missing, set `TRITON_PTXAS_BLACKWELL_PATH` to `<site-packages>/triton/backends/nvidia/bin/ptxas`, and set `TORCH_DISABLE_NATIVE_JIT=1` |
+| compilation fails or hangs in `torch.compile` / Triton | run with `speed="balanced"` to confirm the rest works; then check the torch and triton versions |
+| results differ slightly between GPUs or between `fast` and `reference` | expected: about 54 dB PSNR or more between paths on short clips, about 45 dB after several hundred streamed frames; not bit-identical across GPU models |
+
+## Memory
+
+| error or symptom | cause and fix |
+|---|---|
+| `torch.OutOfMemoryError: CUDA out of memory` | one camera at 448 x 256 needs about 17 GiB. Lower `short_side`, render fewer cameras per call, free the GPU (`nvidia-smi`), or use a larger GPU |
+| out of memory only at `short_side=512` or with 3 cameras | expected on 24 GB cards; use 256 or 384, or split the cameras |
+| the process is killed while loading a clip (host memory) | the whole clip is held in RAM. Use a machine with more RAM, or split the episode into shorter clips (each clip then starts with an empty long-term memory) or use `--max-frames` |
+
+## Clip folder and references
+
+| error pattern | cause and fix |
+|---|---|
+| `ValueError: .../clip.json: format must be 'robotdlss-clip-v1', got ...` | set `"format": "robotdlss-clip-v1"` |
+| `FileNotFoundError: .../cameras/<name>: neither rgb/ nor rgb.mp4` | the camera name in `clip.json` has no folder, or the folder has no frames |
+| `FileNotFoundError: .../rgb: no png / jpg frames` | wrong extension or empty folder |
+| `ValueError: camera X: N frames, the first camera has T` | all cameras need the same number of frames |
+| `ValueError: all views of one render call must have the same number of frames` | the same, in Python |
+| `ValueError: view names must be unique: [...]` | give every `View` its own `name` |
+| `ValueError: cam_to_world must be (4, 4) or (T, 4, 4), got ...` | wrong pose array shape, or a pose array with another length than the frames |
+| `ValueError: convention 'x': 'opencv' or 'opengl'` | fix `convention` in `clip.json` or in the call |
+| `ValueError: a camera_of photo must have the camera's aspect: ...` during `render` | crop the photo to the camera's aspect ratio (within 1 %); `robotdlss check <clip>` reports it as a `PROBLEM` beforehand |
+| an aligned photo has no effect, no error | its `camera_of` names a camera that is not in this call, or a moving camera, so it is used as a scene overview. See `refs_without_their_camera` in `render_info.json`; fix the name or the camera's `static` flag |
+| `ValueError: camera X: instance ids must be in 0..255, got ...` from `save_clip` | map the simulator's ids to 0, 1, 10..254, 255 before saving ([inputs.md](https://allenai.github.io/RobotDLSS/docs/inputs.md#instance-ids)) |
+| `KeyError: 'kind'` or `KeyError: 'file'` | every entry of `refs.json` needs `file` and `kind` |
+| `TypeError: render_clip takes [...] from the clip folder; do not pass them` | `times`, `convention` and `return_info` come from `clip.json`; remove them from the `render_clip` call |
+| `robotdlss render` stops with `fix the problems above` | run `robotdlss check <clip>` and fix every `PROBLEM` ([cli.md](https://allenai.github.io/RobotDLSS/docs/cli.md#robotdlss-check)) |
+
+## Still stuck
+
+Collect this before opening an issue: the output of `python -m robotdlss info`, the output of
+`robotdlss check <clip>`, `check.jpg`, `render_info.json`, the full error text, and one input frame with the matching
+output frame.

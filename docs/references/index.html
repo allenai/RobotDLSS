@@ -1,0 +1,385 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Reference photos · RobotDLSS docs</title>
+<meta name="description" content="After this page you can take, label and list the reference photos of a scene, and check them before rendering.">
+<meta name="color-scheme" content="light dark">
+<link rel="icon" href="../../static/img/favicon.ico?v=804000a5" sizes="48x48">
+<link rel="icon" href="../../static/img/favicon.svg?v=491abe92" type="image/svg+xml">
+<link rel="apple-touch-icon" href="../../static/img/apple-touch-icon.png?v=ebcd37d4">
+<script>try{var t=localStorage.getItem('rd-theme');if(t==='light'||t==='dark')document.documentElement.dataset.theme=t}catch(e){}</script>
+<link rel="stylesheet" href="../../static/css/site.css?v=fc82b238">
+<link rel="alternate" type="text/markdown" href="../references.md" title="This page as Markdown">
+</head>
+<body class="is-docs">
+<a class="skip" href="#main">Skip to content</a>
+<header class="nav">
+  <div class="nav-in">
+    <a class="brand" href="../../" aria-label="RobotDLSS home">
+      <img class="brand-mark" src="../../static/img/logo_mark.svg?v=491abe92" width="26" height="26" alt="">
+      <span>Robot<span class="brand-dlss">DLSS</span></span>
+    </a>
+    <nav aria-label="Main">
+      <a class="nav-opt" href="../../#showcase">Showcase</a>
+      <a class="nav-opt" href="../../#applications">Applications</a>
+      <a href="../../docs/" aria-current="true">Docs</a>
+      <a href="https://github.com/allenai/RobotDLSS" rel="noopener">Code</a>
+    </nav>
+    <button type="button" class="theme" data-theme-toggle aria-label="Switch theme">
+      <svg class="i-sun" viewBox="0 0 24 24" width="18" height="18" aria-hidden="true"><circle cx="12" cy="12" r="4.2" fill="none" stroke="currentColor" stroke-width="1.8"/><path d="M12 2.5v2.5M12 19v2.5M2.5 12H5M19 12h2.5M5.3 5.3l1.8 1.8M16.9 16.9l1.8 1.8M5.3 18.7l1.8-1.8M16.9 7.1l1.8-1.8" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/></svg>
+      <svg class="i-moon" viewBox="0 0 24 24" width="18" height="18" aria-hidden="true"><path d="M20 14.2A8 8 0 0 1 9.8 4a8 8 0 1 0 10.2 10.2z" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"/></svg>
+    </button>
+  </div>
+</header>
+<main id="main">
+<div class="docs">
+  <aside class="docs-side">
+    <details class="docs-menu" open>
+      <summary>Documentation</summary>
+      <nav aria-label="Documentation">
+        <ul>
+          <li><a href="../">Documentation</a></li>
+          <li><a href="../quickstart/">Quickstart</a></li>
+          <li><a href="../inputs/">Inputs: the clip folder and the View fields</a></li>
+          <li><a href="../references/" aria-current="page">Reference photos</a></li>
+          <li><a href="../tips/">Tips and failure modes</a></li>
+          <li><a href="../python-api/">Python API</a></li>
+          <li><a href="../cli/">Command line</a></li>
+          <li><a href="../data/">The RobotDLSS-MolmoSpaces dataset</a></li>
+          <li><a href="../rerender/">Re-render a MuJoCo dataset</a></li>
+          <li><a href="../troubleshooting/">Troubleshooting</a></li>
+        </ul>
+        <p class="docs-side-foot"><a href="../../llms.txt">llms.txt</a> · <a href="../../llms-full.txt">llms-full.txt</a></p>
+      </nav>
+    </details>
+  </aside>
+
+  <article class="docs-main">
+    <div class="docs-tools">
+      <button type="button" class="tool" data-copy-md="../references.md">Copy page as Markdown</button>
+      <a class="tool" href="../references.md">View as Markdown</a>
+    </div>
+    <h1>Reference photos</h1>
+    <div class="prose">
+<p>After this page you can take, label and list the reference photos of a scene, and check them before rendering.</p>
+<p>The references decide what the output looks like. The simulated frames give layout and motion; the references give
+appearance. The model copies what the references show, so a missing or mislabelled reference is the most common
+cause of a bad render.</p>
+<h2 id="what-to-provide">What to provide <a class="header-anchor" href="#what-to-provide">#</a></h2>
+<p>1 to 8 references are used, in the order of <code>refs.json</code>. Entries after the eighth are ignored. Order them by
+usefulness: same-camera frames first, then scene overviews, then object close-ups. The model was trained with
+4 to 8 references per clip; aim for that range.</p>
+<p>A set that works for a tabletop scene with two static cameras, a wrist camera and three objects:</p>
+<div class="table-wrap"><table>
+<thead>
+<tr>
+<th>#</th>
+<th>photo</th>
+<th><code>kind</code></th>
+<th>labels</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>1</td>
+<td>empty workspace from static camera 1 (the aligned frame)</td>
+<td><code>frame</code></td>
+<td><code>iid_map</code>, <code>camera_of</code></td>
+</tr>
+<tr>
+<td>2</td>
+<td>empty workspace from static camera 2 (the aligned frame of that camera)</td>
+<td><code>frame</code></td>
+<td><code>iid_map</code>, <code>camera_of</code></td>
+</tr>
+<tr>
+<td>3 to 5</td>
+<td>one close-up per object</td>
+<td><code>crop</code></td>
+<td><code>mask</code> + <code>iid</code></td>
+</tr>
+<tr>
+<td>6</td>
+<td>close-up of the robot arm and gripper</td>
+<td><code>crop</code></td>
+<td><code>mask</code> + <code>iid: 1</code></td>
+</tr>
+<tr>
+<td>7, 8</td>
+<td>wide photos of the workspace from other viewpoints</td>
+<td><code>overview</code></td>
+<td><code>iid_map</code></td>
+</tr>
+</tbody>
+</table></div>
+<p>The four kinds:</p>
+<div class="table-wrap"><table>
+<thead>
+<tr>
+<th><code>kind</code></th>
+<th>what it is</th>
+<th>labels</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>frame</code></td>
+<td>a whole picture from the viewpoint of one of the clip's cameras</td>
+<td><code>iid_map</code>; <code>camera_of</code> when pixel-aligned with a static camera</td>
+</tr>
+<tr>
+<td><code>overview</code></td>
+<td>a whole picture of the scene from any other viewpoint</td>
+<td><code>iid_map</code></td>
+</tr>
+<tr>
+<td><code>crop</code></td>
+<td>a close-up of one instance in its surroundings</td>
+<td><code>mask</code> + <code>iid</code></td>
+</tr>
+<tr>
+<td><code>isolated</code></td>
+<td>one instance on a plain ground</td>
+<td><code>mask</code> + <code>iid</code></td>
+</tr>
+</tbody>
+</table></div>
+<h2 id="taking-the-photos">Taking the photos <a class="header-anchor" href="#taking-the-photos">#</a></h2>
+<ul>
+<li><strong>Cover what the cameras see.</strong> Every surface that appears in the simulated frames should appear in a reference:
+table top, walls or backdrop, floor, robot, every object. Regions that no reference shows are completed by the
+model from its prior.</li>
+<li><strong>Objects:</strong> one close-up per object, from roughly the direction the cameras look at it. Add a second view when
+the clip shows another side (an object that gets flipped). The object should fill most of the photo: references
+are resized to a small working resolution, so a tight close-up carries more detail than a wide shot.</li>
+<li><strong>Robot:</strong> one or two close-ups of the real arm and gripper, in a pose similar to the clip. Without them the robot
+keeps a simulated look.</li>
+<li><strong>Lighting:</strong> use the lighting you want in the output, and the same lighting for all photos. Avoid blown-out
+highlights, motion blur and strong lens distortion. Phone photos are fine.</li>
+<li><strong>State of the scene:</strong> photograph the workspace empty (without the task objects) for <code>frame</code> and <code>overview</code>
+photos. A scene photo that shows an object at a place where the clip does not have it invites the model to paint
+it there.</li>
+<li><strong>Size and format:</strong> any resolution, PNG or JPEG. Masks and id maps must be PNG.</li>
+</ul>
+<h2 id="labelling">Labelling <a class="header-anchor" href="#labelling">#</a></h2>
+<p>Use the same instance ids as the simulated frames (<a href="../inputs/#instance-ids">inputs.md</a>): <code>0</code> modelled background,
+<code>1</code> robot, <code>10..254</code> the object's own number, <code>255</code> unknown.</p>
+<ul>
+<li><strong>Object photo (<code>crop</code>, <code>isolated</code>):</strong> a <code>mask</code> and an <code>iid</code>. The mask is a single-channel PNG of the photo's size,
+255 on the instance and 0 elsewhere. <code>iid</code> is the instance's id; <code>1</code> for a robot photo.</li>
+<li><strong>Whole-scene photo (<code>frame</code>, <code>overview</code>):</strong> an <code>iid_map</code>, a single-channel uint8 PNG of the photo's size:
+robot pixels 1, each object's pixels its id, everything else 0. Things the simulator does not have (a person, cables,
+a tool on the table) are 255. Without an <code>iid_map</code> the whole photo counts as unknown (255) and is matched by content
+only.</li>
+</ul>
+<p>Any segmentation tool works: SAM with a box or click prompt, or a polygon tool. Build the id map from the masks:</p>
+<pre><code class="language-python">import cv2
+import numpy as np
+
+photo = cv2.imread(&quot;refs/front_empty.jpg&quot;)
+iid_map = np.zeros(photo.shape[:2], np.uint8)                       # 0: modelled background
+iid_map[cv2.imread(&quot;robot_mask.png&quot;, cv2.IMREAD_GRAYSCALE) &gt; 127] = 1
+iid_map[cv2.imread(&quot;mug_mask.png&quot;, cv2.IMREAD_GRAYSCALE) &gt; 127] = 10
+iid_map[cv2.imread(&quot;cables_mask.png&quot;, cv2.IMREAD_GRAYSCALE) &gt; 127] = 255
+cv2.imwrite(&quot;refs/front_empty_iid.png&quot;, iid_map)                    # PNG only: JPEG would corrupt the ids
+</code></pre>
+<h2 id="refsjson"><code>refs.json</code> <a class="header-anchor" href="#refsjson">#</a></h2>
+<p>One file, <code>refs/refs.json</code>, next to the photos. All paths are relative to the <code>refs/</code> folder.</p>
+<pre><code class="language-json">{&quot;refs&quot;: [
+  {&quot;file&quot;: &quot;front_empty.jpg&quot;, &quot;kind&quot;: &quot;frame&quot;, &quot;iid_map&quot;: &quot;front_empty_iid.png&quot;, &quot;camera_of&quot;: &quot;front&quot;},
+  {&quot;file&quot;: &quot;side_empty.jpg&quot;, &quot;kind&quot;: &quot;frame&quot;, &quot;iid_map&quot;: &quot;side_empty_iid.png&quot;, &quot;camera_of&quot;: &quot;side&quot;},
+  {&quot;file&quot;: &quot;mug.jpg&quot;, &quot;kind&quot;: &quot;crop&quot;, &quot;mask&quot;: &quot;mug_mask.png&quot;, &quot;iid&quot;: 10},
+  {&quot;file&quot;: &quot;bowl.jpg&quot;, &quot;kind&quot;: &quot;crop&quot;, &quot;mask&quot;: &quot;bowl_mask.png&quot;, &quot;iid&quot;: 11},
+  {&quot;file&quot;: &quot;block.jpg&quot;, &quot;kind&quot;: &quot;isolated&quot;, &quot;mask&quot;: &quot;block_mask.png&quot;, &quot;iid&quot;: 12},
+  {&quot;file&quot;: &quot;robot_arm.jpg&quot;, &quot;kind&quot;: &quot;crop&quot;, &quot;mask&quot;: &quot;robot_arm_mask.png&quot;, &quot;iid&quot;: 1},
+  {&quot;file&quot;: &quot;phone_left.jpg&quot;, &quot;kind&quot;: &quot;overview&quot;, &quot;iid_map&quot;: &quot;phone_left_iid.png&quot;},
+  {&quot;file&quot;: &quot;phone_right.jpg&quot;, &quot;kind&quot;: &quot;overview&quot;, &quot;iid_map&quot;: &quot;phone_right_iid.png&quot;}
+]}
+</code></pre>
+<div class="table-wrap"><table>
+<thead>
+<tr>
+<th>key</th>
+<th>type</th>
+<th>required</th>
+<th>meaning</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>file</code></td>
+<td>str</td>
+<td>yes</td>
+<td>the photo</td>
+</tr>
+<tr>
+<td><code>kind</code></td>
+<td>str</td>
+<td>yes</td>
+<td><code>frame</code>, <code>overview</code>, <code>crop</code> or <code>isolated</code></td>
+</tr>
+<tr>
+<td><code>mask</code></td>
+<td>str</td>
+<td>for <code>crop</code>, <code>isolated</code></td>
+<td>PNG mask of one instance</td>
+</tr>
+<tr>
+<td><code>iid</code></td>
+<td>int</td>
+<td>for <code>crop</code>, <code>isolated</code></td>
+<td>the id of that instance</td>
+</tr>
+<tr>
+<td><code>iid_map</code></td>
+<td>str</td>
+<td>recommended for <code>frame</code>, <code>overview</code></td>
+<td>uint8 PNG id map</td>
+</tr>
+<tr>
+<td><code>camera_of</code></td>
+<td>str</td>
+<td>optional, <code>frame</code> only</td>
+<td>name of a static clip camera whose viewpoint the photo shares</td>
+</tr>
+</tbody>
+</table></div>
+<p>Other keys, such as <code>source</code> or <code>licence</code>, are allowed and are a good place for provenance. Do not add keys named <code>K</code>
+or <code>c2w</code>: per-reference camera parameters are not a supported input.</p>
+<p>Overview photos are treated as one group that shows the scene. Photos with the same <code>iid</code> are treated as views of
+one object.</p>
+<h2 id="the-aligned-frame-camera_of">The aligned frame (<code>camera_of</code>) <a class="header-anchor" href="#the-aligned-frame-camera_of">#</a></h2>
+<p><code>&quot;camera_of&quot;: &quot;&lt;camera name&gt;&quot;</code> declares that the photo was taken from the viewpoint of that clip camera and is
+pixel-aligned with its images. It becomes the <em>aligned frame</em> of that camera. It is the single most valuable
+reference for a static camera: in our tests it was worth about 2.5 dB PSNR, most of it in the background.</p>
+<p>Requirements:</p>
+<ul>
+<li>The camera is static (<code>static: true</code>). <code>robotdlss check</code> reports a <code>camera_of</code> that names a moving camera as a
+problem; <code>render</code> uses such a photo as a scene overview.</li>
+<li>The camera does not need a pose: a static camera without <code>cam_to_world</code> still uses its aligned frame.</li>
+<li>The photo has the camera's aspect ratio (within 1 %; <code>robotdlss check</code> tests this) and field of view; any
+resolution. A real photo must be undistorted and cropped to the simulated camera's pinhole.</li>
+<li>It is not one of the frames you are rendering, and it does not show the objects in the poses of the clip unless
+they really are there. Best: the empty workspace, robot parked or absent. Label visible robot pixels 1 in the
+<code>iid_map</code>.</li>
+<li>Give one aligned frame per static camera.</li>
+</ul>
+<p>How to get one:</p>
+<ul>
+<li><strong>You have the real setup and the simulated camera is calibrated to the real one:</strong> take a photo with the real
+camera. Check the alignment by drawing the simulated instance outlines of frame 0 over the photo: static objects
+must coincide (as a guide, mask overlap of 0.8 or more).</li>
+<li><strong>You have no real setup:</strong> generate one from the simulated frame (next section). It is aligned by construction.</li>
+<li><strong>Neither:</strong> leave <code>camera_of</code> out and give the photo as <code>overview</code>. Do not mark an approximately similar
+viewpoint as <code>camera_of</code>.</li>
+</ul>
+<p>After rendering, <code>render_info.json</code> lists the aligned frames that were used under <code>aligned</code>.</p>
+<p><strong>One reference folder for any subset of cameras.</strong> A photo whose <code>camera_of</code> names a camera that is not rendered in
+the current call is not an error: it is used as a plain scene overview and listed under
+<code>refs_without_their_camera</code> in <code>render_info.json</code> (<code>robotdlss check</code> prints a note). Keep one <code>refs/</code> folder per
+scene with the aligned photos of all static cameras, and render all cameras, or only some, with it.</p>
+<h2 id="references-without-real-photos">References without real photos <a class="header-anchor" href="#references-without-real-photos">#</a></h2>
+<p>You can generate references with an image-editing model. This is how the
+<a href="../data/">RobotDLSS-MolmoSpaces dataset</a> was made: about 500,000 episodes, each with its own generated appearance,
+with FLUX.2 [klein] 4B as the editing model. The generated images set an appearance once per episode; RobotDLSS keeps
+it consistent across frames and cameras. Use it for domain randomisation at scale, or when the real scene does not
+exist.</p>
+<p>The recipe, per episode:</p>
+<ol>
+<li><strong>Render step 0</strong> of the episode in the simulator from the cameras of the clip, with the segmentation. Add
+virtual close-up cameras aimed at each important object (picked object, receptacle) and render them too.</li>
+<li><strong>Draw an appearance:</strong> table surface, walls, floor, furniture style, lighting, optionally the colour or material
+of objects. Keep every attribute that the task instruction names (a &quot;red mug&quot; stays red).</li>
+<li><strong>Edit the scene views.</strong> Edit the first scene view with the full appearance prompt. Edit every other view with
+the edited first view as a second input image and the instruction to keep the same room, materials and lighting
+while keeping its own viewpoint and layout. Editing all views in one tiled image is faster but mixes content
+between tiles; we abandoned it.</li>
+<li><strong>Reuse the simulator's segmentation as labels.</strong> The edit must keep the layout. Measure how many edges of the
+simulated view are still present in the edited view (edge recall, 4 px tolerance). Give no id map to a scene view
+that fails; regenerate a close-up that fails.</li>
+<li><strong>Edit the object close-ups</strong> the same way. Their masks come from the segmentation of the virtual cameras.</li>
+<li><strong>Use real photos for the robot</strong>, with a robot mask (<code>iid: 1</code>). Generated robots tend to be wrong in detail, and
+the robot should look like the real one. A few photos of one robot serve every episode.</li>
+<li><strong>Check consistency</strong> (rules below) and write <code>refs.json</code>: the edited view of each static camera as <code>frame</code> with
+<code>camera_of</code>, edited views of moving cameras as <code>overview</code>, close-ups as <code>crop</code>.</li>
+</ol>
+<p>We used seven references per episode: three scene views, three object close-ups and one robot photo. Generating
+them took about 2 s per episode on one H100. Using only step 0 has a second benefit: the same recipe works online,
+where only the first frame exists.</p>
+<h2 id="consistency-rules">Consistency rules <a class="header-anchor" href="#consistency-rules">#</a></h2>
+<p>References must not contradict each other. The model cannot resolve a conflict; it averages or flickers.</p>
+<ul>
+<li>One scene, one state, one lighting across all scene photos. The table colour must agree between them.</li>
+<li>An object's close-up must match the same object in the scene photos. For generated references we compare the
+median CIELAB colour of the object's pixels in both (at least 150 px in the scene photo): chroma difference at
+most 20, lightness difference at most 35. A close-up that fails twice is replaced by a cut-out of the object from
+a scene view.</li>
+<li>One id, one physical object. Never label two different objects with the same id, and never give one object two
+ids.</li>
+<li>Remove outdated photos (old table cloth, an object that was replaced).</li>
+<li>No reference is a frame of the clip being rendered.</li>
+</ul>
+<h2 id="checklist">Checklist <a class="header-anchor" href="#checklist">#</a></h2>
+<ul>
+<li>[ ] 4 to 8 references, most useful first; at most 8 are used.</li>
+<li>[ ] Every object visible in the clip has a close-up with its id, or is clearly visible and labelled in a scene
+photo.</li>
+<li>[ ] The robot has a reference with robot pixels labelled 1.</li>
+<li>[ ] Every static camera has an aligned frame with <code>camera_of</code>, or you decided to do without.</li>
+<li>[ ] Any background the simulator does not model is visible in a reference.</li>
+<li>[ ] Ids in the references equal the ids in the simulated frames.</li>
+<li>[ ] Masks and id maps are single-channel PNGs of the photo's size.</li>
+<li>[ ] Photos agree on lighting, table colour and scene state.</li>
+<li>[ ] <code>robotdlss check my_clip</code> prints <code>OK</code>, and <code>my_clip/check.jpg</code> shows the outlines on the right things
+(<a href="../cli/#robotdlss-check">cli.md</a>).</li>
+</ul>
+
+    </div>
+    <nav class="docs-pager" aria-label="Previous and next page">
+<a class="prev" href="../inputs/"><span>Previous</span>Inputs: the clip folder and the View fields</a><a class="next" href="../tips/"><span>Next</span>Tips and failure modes</a>    </nav>
+  </article>
+
+  <aside class="docs-toc" aria-label="On this page">
+    <p>On this page</p>
+    <ul>
+      <li><a href="#what-to-provide">What to provide</a>
+      </li>
+      <li><a href="#taking-the-photos">Taking the photos</a>
+      </li>
+      <li><a href="#labelling">Labelling</a>
+      </li>
+      <li><a href="#refsjson">refs.json</a>
+      </li>
+      <li><a href="#the-aligned-frame-camera_of">The aligned frame (camera_of)</a>
+      </li>
+      <li><a href="#references-without-real-photos">References without real photos</a>
+      </li>
+      <li><a href="#consistency-rules">Consistency rules</a>
+      </li>
+      <li><a href="#checklist">Checklist</a>
+      </li>
+    </ul>
+  </aside>
+</div>
+</main>
+<footer class="foot">
+  <div class="foot-in">
+    <p class="foot-links">
+      <a href="../../docs/">Docs</a>
+      <a href="https://github.com/allenai/RobotDLSS" rel="noopener">Code</a>
+      <a href="https://huggingface.co/allenai/RobotDLSS" rel="noopener">Model</a>
+      <a href="https://huggingface.co/datasets/allenai/RobotDLSS-MolmoSpaces" rel="noopener">Data</a>
+      <a href="../../llms.txt">llms.txt</a>
+    </p>
+    <p>DLSS is a trademark of NVIDIA Corporation. This project is not affiliated with or endorsed by NVIDIA.</p>
+  </div>
+</footer>
+<script src="../../static/js/site.js?v=f3ce6ebd" defer></script>
+<script>
+  /* the docs menu is a <details>: open on wide screens, collapsed on phones */
+  (function () { var d = document.querySelector('.docs-menu'); if (d && window.matchMedia('(max-width: 900px)').matches) d.removeAttribute('open'); })();
+</script>
+</body>
+</html>

@@ -1,0 +1,550 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Python API · RobotDLSS docs</title>
+<meta name="description" content="After this page you can call every public function of the robotdlss package with the right arguments.">
+<meta name="color-scheme" content="light dark">
+<link rel="icon" href="../../static/img/favicon.ico?v=804000a5" sizes="48x48">
+<link rel="icon" href="../../static/img/favicon.svg?v=491abe92" type="image/svg+xml">
+<link rel="apple-touch-icon" href="../../static/img/apple-touch-icon.png?v=ebcd37d4">
+<script>try{var t=localStorage.getItem('rd-theme');if(t==='light'||t==='dark')document.documentElement.dataset.theme=t}catch(e){}</script>
+<link rel="stylesheet" href="../../static/css/site.css?v=fc82b238">
+<link rel="alternate" type="text/markdown" href="../python-api.md" title="This page as Markdown">
+</head>
+<body class="is-docs">
+<a class="skip" href="#main">Skip to content</a>
+<header class="nav">
+  <div class="nav-in">
+    <a class="brand" href="../../" aria-label="RobotDLSS home">
+      <img class="brand-mark" src="../../static/img/logo_mark.svg?v=491abe92" width="26" height="26" alt="">
+      <span>Robot<span class="brand-dlss">DLSS</span></span>
+    </a>
+    <nav aria-label="Main">
+      <a class="nav-opt" href="../../#showcase">Showcase</a>
+      <a class="nav-opt" href="../../#applications">Applications</a>
+      <a href="../../docs/" aria-current="true">Docs</a>
+      <a href="https://github.com/allenai/RobotDLSS" rel="noopener">Code</a>
+    </nav>
+    <button type="button" class="theme" data-theme-toggle aria-label="Switch theme">
+      <svg class="i-sun" viewBox="0 0 24 24" width="18" height="18" aria-hidden="true"><circle cx="12" cy="12" r="4.2" fill="none" stroke="currentColor" stroke-width="1.8"/><path d="M12 2.5v2.5M12 19v2.5M2.5 12H5M19 12h2.5M5.3 5.3l1.8 1.8M16.9 16.9l1.8 1.8M5.3 18.7l1.8-1.8M16.9 7.1l1.8-1.8" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/></svg>
+      <svg class="i-moon" viewBox="0 0 24 24" width="18" height="18" aria-hidden="true"><path d="M20 14.2A8 8 0 0 1 9.8 4a8 8 0 1 0 10.2 10.2z" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"/></svg>
+    </button>
+  </div>
+</header>
+<main id="main">
+<div class="docs">
+  <aside class="docs-side">
+    <details class="docs-menu" open>
+      <summary>Documentation</summary>
+      <nav aria-label="Documentation">
+        <ul>
+          <li><a href="../">Documentation</a></li>
+          <li><a href="../quickstart/">Quickstart</a></li>
+          <li><a href="../inputs/">Inputs: the clip folder and the View fields</a></li>
+          <li><a href="../references/">Reference photos</a></li>
+          <li><a href="../tips/">Tips and failure modes</a></li>
+          <li><a href="../python-api/" aria-current="page">Python API</a></li>
+          <li><a href="../cli/">Command line</a></li>
+          <li><a href="../data/">The RobotDLSS-MolmoSpaces dataset</a></li>
+          <li><a href="../rerender/">Re-render a MuJoCo dataset</a></li>
+          <li><a href="../troubleshooting/">Troubleshooting</a></li>
+        </ul>
+        <p class="docs-side-foot"><a href="../../llms.txt">llms.txt</a> · <a href="../../llms-full.txt">llms-full.txt</a></p>
+      </nav>
+    </details>
+  </aside>
+
+  <article class="docs-main">
+    <div class="docs-tools">
+      <button type="button" class="tool" data-copy-md="../python-api.md">Copy page as Markdown</button>
+      <a class="tool" href="../python-api.md">View as Markdown</a>
+    </div>
+    <h1>Python API</h1>
+    <div class="prose">
+<p>After this page you can call every public function of the <code>robotdlss</code> package with the right arguments.</p>
+<pre><code class="language-python">from robotdlss import RobotDLSS, View, Clip, load_clip, save_clip, save_outputs, __version__
+</code></pre>
+<p>Version documented here: <code>0.2.0</code>. Array formats and conventions are defined in <a href="../inputs/">inputs.md</a>; this page
+lists signatures and behaviour.</p>
+<h2 id="view"><code>View</code> <a class="header-anchor" href="#view">#</a></h2>
+<p>One camera of a simulated clip.</p>
+<pre><code class="language-python">@dataclasses.dataclass
+class View:
+    rgb: np.ndarray
+    depth: np.ndarray | None = None
+    normal: np.ndarray | None = None
+    ids: np.ndarray | None = None
+    focal: float | None = None
+    cam_to_world: np.ndarray | None = None
+    static: bool = False
+    name: str | None = None
+</code></pre>
+<div class="table-wrap"><table>
+<thead>
+<tr>
+<th>field</th>
+<th>value</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>rgb</code></td>
+<td><code>(T, H, W, 3)</code> uint8: the simulator's colour render</td>
+</tr>
+<tr>
+<td><code>depth</code></td>
+<td><code>(T, H, W)</code> float, metres along the optical axis (planar depth, not ray length); <code>0</code>, <code>inf</code> or <code>nan</code> where nothing was hit. Optional, strongly recommended</td>
+</tr>
+<tr>
+<td><code>normal</code></td>
+<td><code>(T, H, W, 3)</code> unit surface normals in camera space, in the axis convention given to <code>render</code>. Optional: computed from <code>depth</code> when missing; used only together with <code>depth</code></td>
+</tr>
+<tr>
+<td><code>ids</code></td>
+<td><code>(T, H, W)</code> uint8 instance ids: <code>0</code> modelled background, <code>1</code> robot, <code>10..254</code> one id per object, <code>255</code> unknown (<code>2..9</code> reserved). Optional</td>
+</tr>
+<tr>
+<td><code>focal</code></td>
+<td>focal length in pixels of the given image size (square pixels, principal point at the centre). When <code>None</code>, a 60 degree horizontal field of view is assumed</td>
+</tr>
+<tr>
+<td><code>cam_to_world</code></td>
+<td><code>(4, 4)</code> or <code>(T, 4, 4)</code> camera-to-world matrix in the axis convention given to <code>render</code>. Optional: without it the view has no camera rays (a static camera can still use an aligned reference photo); see <a href="../inputs/#without-camera-poses">inputs.md</a></td>
+</tr>
+<tr>
+<td><code>static</code></td>
+<td><code>True</code> when the camera does not move during the clip</td>
+</tr>
+<tr>
+<td><code>name</code></td>
+<td>camera name; a reference with <code>&quot;camera_of&quot;: &lt;name&gt;</code> is treated as taken by this camera. Default: <code>camera0</code>, <code>camera1</code>, ... by position</td>
+</tr>
+</tbody>
+</table></div>
+<h2 id="robotdlssfrom_pretrained"><code>RobotDLSS.from_pretrained</code> <a class="header-anchor" href="#robotdlssfrom_pretrained">#</a></h2>
+<pre><code class="language-python">@classmethod
+def from_pretrained(cls, model: str = hub.MODEL_REPO, flux: str = hub.FLUX_REPO, device: str = &quot;cuda&quot;,
+                    speed: str = &quot;fast&quot;, revision: str | None = None, log=print) -&gt; &quot;RobotDLSS&quot;
+</code></pre>
+<p>Loads the renderer. Load it once per process; each <code>render</code> call is one clip.</p>
+<div class="table-wrap"><table>
+<thead>
+<tr>
+<th>parameter</th>
+<th>meaning</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>model</code></td>
+<td>Hub repository id or local folder of the RobotDLSS weights (<code>config.json</code>, <code>model.safetensors</code>). Default <code>&quot;allenai/RobotDLSS&quot;</code></td>
+</tr>
+<tr>
+<td><code>flux</code></td>
+<td>Hub repository id or local folder of FLUX.2 [klein] 4B in diffusers layout (<code>transformer/</code>, <code>vae/</code>, <code>scheduler/</code>). Default <code>&quot;black-forest-labs/FLUX.2-klein-4B&quot;</code>. The text encoder is not needed</td>
+</tr>
+<tr>
+<td><code>device</code></td>
+<td>torch device string. Default <code>&quot;cuda&quot;</code></td>
+</tr>
+<tr>
+<td><code>speed</code></td>
+<td>execution path, see below. Default <code>&quot;fast&quot;</code></td>
+</tr>
+<tr>
+<td><code>revision</code></td>
+<td>Hub revision (branch, tag or commit) of <code>model</code>. Not applied to <code>flux</code></td>
+</tr>
+<tr>
+<td><code>log</code></td>
+<td>function that receives progress lines. Default <code>print</code></td>
+</tr>
+</tbody>
+</table></div>
+<div class="table-wrap"><table>
+<thead>
+<tr>
+<th><code>speed</code></th>
+<th>what it does</th>
+<th>when to use</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>&quot;fast&quot;</code></td>
+<td>CUDA graphs + <code>torch.compile</code>. Highest throughput; the first clip of every new picture size and camera / reference layout compiles for a few minutes</td>
+<td>batch rendering</td>
+</tr>
+<tr>
+<td><code>&quot;balanced&quot;</code></td>
+<td>CUDA graphs only: a few seconds of warm-up per new size, about 1.5x slower than <code>&quot;fast&quot;</code></td>
+<td>first tests, few clips, changing layouts</td>
+</tr>
+<tr>
+<td><code>&quot;exact&quot;</code></td>
+<td>caches only, eager PyTorch</td>
+<td>debugging</td>
+</tr>
+<tr>
+<td><code>&quot;reference&quot;</code></td>
+<td>the plain PyTorch model (slowest)</td>
+<td>debugging</td>
+</tr>
+</tbody>
+</table></div>
+<p>Raises <code>ValueError</code> for an unknown <code>speed</code>, <code>FileNotFoundError</code> when model files are missing.
+Attributes of the returned object: <code>speed</code> (str), <code>device</code> (<code>torch.device</code>), <code>meta</code> (dict of metadata stored in the
+weights file).</p>
+<pre><code class="language-python">model = RobotDLSS.from_pretrained(speed=&quot;balanced&quot;)
+model = RobotDLSS.from_pretrained(&quot;weights/robotdlss&quot;, &quot;weights/flux2-klein-4b&quot;, speed=&quot;fast&quot;)   # local folders
+</code></pre>
+<h2 id="robotdlssrender"><code>RobotDLSS.render</code> <a class="header-anchor" href="#robotdlssrender">#</a></h2>
+<pre><code class="language-python">def render(self, views: list, references: str, fps: float | None = None, times=None, short_side: int = 256,
+           temporal: bool = True, convention: str = &quot;opencv&quot;, max_refs: int = 8, aligned: bool = True,
+           infill: bool = True, reanchor_every_s: float | None = None, pad_to: int | None = None,
+           on_frame=None, return_info: bool = False, memory: bool = True)
+</code></pre>
+<p>Renders one clip. All views of one call are rendered together and attend to each other: pass the cameras of one
+episode in one call.</p>
+<div class="table-wrap"><table>
+<thead>
+<tr>
+<th>parameter</th>
+<th>meaning</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>views</code></td>
+<td>list of <code>View</code>, 1 to 5 cameras (5 tested on an 80 GB GPU), all with the same number of frames <code>T</code>; names must be unique</td>
+</tr>
+<tr>
+<td><code>references</code></td>
+<td>path of a folder with <code>refs.json</code> and the reference photos (<a href="../references/">references.md</a>)</td>
+</tr>
+<tr>
+<td><code>fps</code></td>
+<td>frame rate in Hz. Give <code>fps</code> or <code>times</code>; with neither, 10 fps is assumed</td>
+</tr>
+<tr>
+<td><code>times</code></td>
+<td>time of every frame in seconds, length <code>T</code>; takes precedence over <code>fps</code></td>
+</tr>
+<tr>
+<td><code>short_side</code></td>
+<td>render resolution, a multiple of 16. <code>256</code> is the training resolution and the fastest; <code>384</code> and <code>512</code> are sharper and cost more per frame</td>
+</tr>
+<tr>
+<td><code>temporal</code></td>
+<td><code>True</code>: frames are rendered as a stream; each frame reads the first output frame and the previous one, which keeps textures stable over time. <code>False</code>: every frame on its own</td>
+</tr>
+<tr>
+<td><code>memory</code></td>
+<td>with <code>temporal=True</code>: the long-term memory. Every camera keeps a bank of its own earlier output frames (one stored about every second, or when the camera has turned or moved noticeably; up to 32, older ones thinned out), and every frame reads it, so a region that comes back into view looks as it did before. The bank lives for one call: render a long episode in one call (<a href="../tips/#long-clips">tips.md</a>). <code>False</code>: only the first and the previous output frame are read</td>
+</tr>
+<tr>
+<td><code>convention</code></td>
+<td>axis convention of <code>cam_to_world</code> and <code>normal</code>: <code>&quot;opencv&quot;</code> (+x right, +y down, +z forward) or <code>&quot;opengl&quot;</code> (+x right, +y up, looking along -z; MuJoCo's <code>cam_xmat</code>)</td>
+</tr>
+<tr>
+<td><code>max_refs</code></td>
+<td>at most this many references are used, in the order of <code>refs.json</code>. Default 8; the model was trained with up to 8</td>
+</tr>
+<tr>
+<td><code>aligned</code></td>
+<td>use a same-camera reference (<code>camera_of</code> in <code>refs.json</code>) as the aligned frame of that view</td>
+</tr>
+<tr>
+<td><code>infill</code></td>
+<td>pixels without geometry and without an instance id (depth invalid and id 255) are filled in from the references. Applies only to views that have <code>depth</code>; a view without depth is never in-filled</td>
+</tr>
+<tr>
+<td><code>reanchor_every_s</code></td>
+<td>render a new anchor frame every N seconds (long clips whose content changes a lot). Default <code>None</code>: one anchor per clip</td>
+</tr>
+<tr>
+<td><code>pad_to</code></td>
+<td>pad the clip to a multiple of this many frames by repeating the last frame, so that clips of different lengths reuse one compiled program. Default: 64 with speed <code>&quot;fast&quot;</code>, otherwise no padding. <code>0</code> disables padding. Padded frames are rendered and then dropped</td>
+</tr>
+<tr>
+<td><code>on_frame</code></td>
+<td>optional callback <code>on_frame(t)</code>, called after frame index <code>t</code> is rendered (padded frames included). Use it for progress reporting</td>
+</tr>
+<tr>
+<td><code>return_info</code></td>
+<td><code>True</code>: return <code>(frames, info)</code> instead of <code>frames</code>; <code>info</code> is a dictionary with picture sizes, references used, aligned frames and timings</td>
+</tr>
+</tbody>
+</table></div>
+<p>Returns <code>{view name: (T, h, w, 3) uint8}</code>. <code>h = short_side</code> for landscape pictures; the other side follows the input
+aspect; both are multiples of 16 (<a href="../inputs/#output-size">inputs.md</a>). With <code>return_info=True</code> the second value is a
+dictionary:</p>
+<div class="table-wrap"><table>
+<thead>
+<tr>
+<th>key</th>
+<th>value</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>buckets</code></td>
+<td>list of <code>[h, w]</code> render sizes, one per distinct size</td>
+</tr>
+<tr>
+<td><code>refs_used</code></td>
+<td>file names of the references that were used, in order</td>
+</tr>
+<tr>
+<td><code>aligned</code></td>
+<td>file names of the references used as aligned frames</td>
+</tr>
+<tr>
+<td><code>refs_without_their_camera</code></td>
+<td>file names of references whose <code>camera_of</code> names a camera that is not in this call, or a moving camera; they were used as scene overviews</td>
+</tr>
+<tr>
+<td><code>groups</code></td>
+<td>group index of every used reference (0 = scene overviews; one group per object id)</td>
+</tr>
+<tr>
+<td><code>infill_share</code></td>
+<td>per view, the fraction of pixels marked for in-fill; <code>0.0</code> for a view without depth (empty list with <code>infill=False</code>)</td>
+</tr>
+<tr>
+<td><code>frames</code></td>
+<td><code>T</code></td>
+</tr>
+<tr>
+<td><code>padded_to</code></td>
+<td>number of frames that were rendered</td>
+</tr>
+<tr>
+<td><code>prepare_s</code></td>
+<td>seconds spent building the inputs</td>
+</tr>
+<tr>
+<td><code>render_s</code></td>
+<td>seconds spent rendering, including warm-up or compilation</td>
+</tr>
+<tr>
+<td><code>ms_per_camera_frame</code></td>
+<td><code>render_s</code> per rendered camera-frame, in milliseconds (padded length)</td>
+</tr>
+<tr>
+<td><code>memory</code></td>
+<td><code>{&quot;used&quot;: bool, &quot;cameras&quot;: {name: {&quot;entries&quot;: n, &quot;times&quot;: [...]}}}</code>: whether the long-term memory was on, and per camera the frames in its bank at the end of the clip (their times in seconds)</td>
+</tr>
+</tbody>
+</table></div>
+<p>Raises <code>ValueError</code> when views differ in length, view names repeat, <code>cam_to_world</code> has a wrong shape, or
+<code>convention</code> is unknown.</p>
+<pre><code class="language-python">out, info = model.render(
+    views=[View(rgb=rgb_f, depth=depth_f, ids=ids_f, focal=611.2, cam_to_world=c2w_f, static=True, name=&quot;front&quot;),
+           View(rgb=rgb_w, depth=depth_w, ids=ids_w, focal=462.0, cam_to_world=c2w_w, static=False, name=&quot;wrist&quot;)],
+    references=&quot;my_clip/refs&quot;, fps=15, convention=&quot;opengl&quot;, short_side=256, return_info=True)
+front = out[&quot;front&quot;]          # (T, 256, 448, 3) uint8 for 16:9 input
+</code></pre>
+<h2 id="robotdlssrelease"><code>RobotDLSS.release</code> <a class="header-anchor" href="#robotdlssrelease">#</a></h2>
+<pre><code class="language-python">def release(self) -&gt; None
+</code></pre>
+<p>Returns the GPU memory of the last clip to the driver; the model and the compiled programs stay loaded. <code>render</code>
+already frees a clip's inputs and outputs when it ends, but PyTorch keeps the freed memory cached for the next clip.
+Call <code>release()</code> between long clips when another program on the same GPU needs that memory.</p>
+<h2 id="robotdlssrender_clip"><code>RobotDLSS.render_clip</code> <a class="header-anchor" href="#robotdlssrender_clip">#</a></h2>
+<pre><code class="language-python">def render_clip(self, clip_dir: str, out_dir: str | None = None, max_frames: int = 0, video: bool = True, **kw)
+</code></pre>
+<p>Loads a clip folder, renders it and, with <code>out_dir</code>, writes the result.</p>
+<div class="table-wrap"><table>
+<thead>
+<tr>
+<th>parameter</th>
+<th>meaning</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>clip_dir</code></td>
+<td>a clip folder (<a href="../inputs/#the-clip-folder">inputs.md</a>)</td>
+</tr>
+<tr>
+<td><code>out_dir</code></td>
+<td>when given: <code>&lt;out_dir&gt;/&lt;camera&gt;.mp4</code> per camera (or PNG frames) and <code>&lt;out_dir&gt;/render_info.json</code></td>
+</tr>
+<tr>
+<td><code>max_frames</code></td>
+<td>render only the first <code>max_frames</code> frames; <code>0</code> = all</td>
+</tr>
+<tr>
+<td><code>video</code></td>
+<td><code>True</code>: mp4; <code>False</code>: PNG frames in <code>&lt;out_dir&gt;/&lt;camera&gt;/000000.png ...</code></td>
+</tr>
+<tr>
+<td><code>**kw</code></td>
+<td>passed to <code>render</code>: <code>short_side</code>, <code>temporal</code>, <code>memory</code>, <code>max_refs</code>, <code>aligned</code>, <code>infill</code>, <code>reanchor_every_s</code>, <code>pad_to</code>, <code>on_frame</code></td>
+</tr>
+</tbody>
+</table></div>
+<p>Always returns <code>(frames, info)</code> as <code>render</code> with <code>return_info=True</code>. <code>times</code> and <code>convention</code> are taken from
+<code>clip.json</code>. Passing <code>times</code>, <code>convention</code> or <code>return_info</code> raises
+<code>TypeError: render_clip takes [...] from the clip folder; do not pass them</code>.</p>
+<pre><code class="language-python">res, info = model.render_clip(&quot;my_clip&quot;, &quot;out/my_clip&quot;, short_side=384)
+</code></pre>
+<h2 id="load_clip"><code>load_clip</code> <a class="header-anchor" href="#load_clip">#</a></h2>
+<pre><code class="language-python">def load_clip(clip_dir: str, max_frames: int = 0) -&gt; Clip
+</code></pre>
+<p>Reads a clip folder into memory. <code>max_frames</code>: read only the first frames (<code>0</code> = all). Raises <code>ValueError</code> when
+<code>clip.json</code> has another <code>format</code> or cameras differ in frame count, <code>FileNotFoundError</code> when a camera has neither
+<code>rgb/</code> nor <code>rgb.mp4</code>.</p>
+<pre><code class="language-python">@dataclasses.dataclass
+class Clip:
+    views: list             # list of View, in the order of clip.json
+    references: str         # &quot;&lt;clip_dir&gt;/refs&quot;
+    fps: float
+    times: np.ndarray       # (T,) seconds
+    convention: str         # &quot;opencv&quot; or &quot;opengl&quot;
+    meta: dict              # the parsed clip.json
+</code></pre>
+<h2 id="save_clip"><code>save_clip</code> <a class="header-anchor" href="#save_clip">#</a></h2>
+<pre><code class="language-python">def save_clip(clip_dir: str, views: list, fps: float, convention: str = &quot;opencv&quot;, refs_from: str | None = None,
+              times=None, extra: dict | None = None) -&gt; None
+</code></pre>
+<p>Writes views as a clip folder.</p>
+<div class="table-wrap"><table>
+<thead>
+<tr>
+<th>parameter</th>
+<th>meaning</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>clip_dir</code></td>
+<td>output folder; created when missing</td>
+</tr>
+<tr>
+<td><code>views</code></td>
+<td>list of <code>View</code>; RGB is written as PNG frames, <code>depth</code> as float32, <code>ids</code> as uint8, <code>normal</code> as float16</td>
+</tr>
+<tr>
+<td><code>fps</code></td>
+<td>frame rate of the frames, in Hz</td>
+</tr>
+<tr>
+<td><code>convention</code></td>
+<td>axis convention of the views' <code>cam_to_world</code> and <code>normal</code>, <code>&quot;opencv&quot;</code> or <code>&quot;opengl&quot;</code>; stored in <code>clip.json</code>, nothing is converted</td>
+</tr>
+<tr>
+<td><code>refs_from</code></td>
+<td>an existing reference folder (with <code>refs.json</code>); copied to <code>&lt;clip_dir&gt;/refs</code></td>
+</tr>
+<tr>
+<td><code>times</code></td>
+<td>optional per-frame times in seconds, length <code>T</code>; stored in <code>clip.json</code> as <code>times</code></td>
+</tr>
+<tr>
+<td><code>extra</code></td>
+<td>additional keys for <code>clip.json</code> (your own metadata)</td>
+</tr>
+</tbody>
+</table></div>
+<p>Raises <code>ValueError</code> when instance ids are outside <code>0..255</code> (<code>camera &lt;name&gt;: instance ids must be in 0..255, got ...</code>)
+or <code>convention</code> is unknown. It checks nothing else: run <code>robotdlss check &lt;clip_dir&gt;</code> afterwards.</p>
+<h2 id="save_outputs"><code>save_outputs</code> <a class="header-anchor" href="#save_outputs">#</a></h2>
+<pre><code class="language-python">def save_outputs(res: dict, out_dir: str, fps: float, video: bool = True, info: dict | None = None) -&gt; None
+</code></pre>
+<p>Writes the dictionary returned by <code>render</code>: <code>&lt;out_dir&gt;/&lt;name&gt;.mp4</code> (H.264; needs PyAV, installed by the extra
+<code>robotdlss[video]</code>) or, with <code>video=False</code> or without PyAV, PNG frames in <code>&lt;out_dir&gt;/&lt;name&gt;/</code>. With <code>info</code>, also <code>&lt;out_dir&gt;/render_info.json</code>.</p>
+<h2 id="robotdlssclipwrite_video"><code>robotdlss.clip.write_video</code> <a class="header-anchor" href="#robotdlssclipwrite_video">#</a></h2>
+<pre><code class="language-python">def write_video(path: str, frames: np.ndarray, fps: float, crf: int = 16) -&gt; None
+</code></pre>
+<p><code>(T, H, W, 3)</code> uint8 to an H.264 mp4 (yuv420p, faststart). Odd sizes are cropped by one pixel.</p>
+<h2 id="robotdlsshub"><code>robotdlss.hub</code> <a class="header-anchor" href="#robotdlsshub">#</a></h2>
+<p>Where the model files come from. Useful for offline machines.</p>
+<pre><code class="language-python">MODEL_REPO = &quot;allenai/RobotDLSS&quot;
+FLUX_REPO = &quot;black-forest-labs/FLUX.2-klein-4B&quot;
+MODEL_FILES = [&quot;config.json&quot;, &quot;model.safetensors&quot;]
+FLUX_FILES = [&quot;model_index.json&quot;, &quot;transformer/*&quot;, &quot;vae/*&quot;, &quot;scheduler/*&quot;]
+
+def resolve_model(model: str = MODEL_REPO, revision: str | None = None) -&gt; tuple   # (config.json path, model.safetensors path)
+def resolve_flux(flux: str = FLUX_REPO) -&gt; str                                     # local diffusers folder
+</code></pre>
+<p>Both accept a local folder or a Hub repository id and download only the listed files.
+Offline use: download on a machine with network access, copy the folders, pass them to <code>from_pretrained</code>.</p>
+<pre><code class="language-bash">hf download allenai/RobotDLSS config.json model.safetensors --local-dir weights/robotdlss
+hf download black-forest-labs/FLUX.2-klein-4B --include &quot;model_index.json&quot; &quot;transformer/*&quot; &quot;vae/*&quot; &quot;scheduler/*&quot; --local-dir weights/flux2-klein-4b
+</code></pre>
+<h2 id="not-available-yet">Not available yet <a class="header-anchor" href="#not-available-yet">#</a></h2>
+<ul>
+<li><strong>A frame-by-frame online session for closed-loop use</strong> (planned). <code>render</code> takes a whole clip. To render inside
+a control loop today, call <code>render</code> with one-frame views, <code>temporal=False</code> and <code>pad_to=0</code>; frames are then
+independent and flicker (<a href="../tips/#not-available-yet">tips.md</a>).</li>
+<li><strong>Off-centre principal point, non-square pixels, lens distortion.</strong> Resample the images first.</li>
+<li><strong>Camera parameters for references</strong> other than <code>camera_of</code>.</li>
+<li><strong>More than 8 references.</strong> More than 5 cameras per call has not been tested.</li>
+<li><strong>Training and fine-tuning code.</strong></li>
+</ul>
+<h2 id="related-pages">Related pages <a class="header-anchor" href="#related-pages">#</a></h2>
+<ul>
+<li>Command line: <a href="../cli/">cli.md</a></li>
+<li>Formats: <a href="../inputs/">inputs.md</a>, <a href="../references/">references.md</a></li>
+<li>Settings and failure modes: <a href="../tips/">tips.md</a></li>
+</ul>
+
+    </div>
+    <nav class="docs-pager" aria-label="Previous and next page">
+<a class="prev" href="../tips/"><span>Previous</span>Tips and failure modes</a><a class="next" href="../cli/"><span>Next</span>Command line</a>    </nav>
+  </article>
+
+  <aside class="docs-toc" aria-label="On this page">
+    <p>On this page</p>
+    <ul>
+      <li><a href="#view">View</a>
+      </li>
+      <li><a href="#robotdlssfrom_pretrained">RobotDLSS.from_pretrained</a>
+      </li>
+      <li><a href="#robotdlssrender">RobotDLSS.render</a>
+      </li>
+      <li><a href="#robotdlssrelease">RobotDLSS.release</a>
+      </li>
+      <li><a href="#robotdlssrender_clip">RobotDLSS.render_clip</a>
+      </li>
+      <li><a href="#load_clip">load_clip</a>
+      </li>
+      <li><a href="#save_clip">save_clip</a>
+      </li>
+      <li><a href="#save_outputs">save_outputs</a>
+      </li>
+      <li><a href="#robotdlssclipwrite_video">robotdlss.clip.write_video</a>
+      </li>
+      <li><a href="#robotdlsshub">robotdlss.hub</a>
+      </li>
+      <li><a href="#not-available-yet">Not available yet</a>
+      </li>
+      <li><a href="#related-pages">Related pages</a>
+      </li>
+    </ul>
+  </aside>
+</div>
+</main>
+<footer class="foot">
+  <div class="foot-in">
+    <p class="foot-links">
+      <a href="../../docs/">Docs</a>
+      <a href="https://github.com/allenai/RobotDLSS" rel="noopener">Code</a>
+      <a href="https://huggingface.co/allenai/RobotDLSS" rel="noopener">Model</a>
+      <a href="https://huggingface.co/datasets/allenai/RobotDLSS-MolmoSpaces" rel="noopener">Data</a>
+      <a href="../../llms.txt">llms.txt</a>
+    </p>
+    <p>DLSS is a trademark of NVIDIA Corporation. This project is not affiliated with or endorsed by NVIDIA.</p>
+  </div>
+</footer>
+<script src="../../static/js/site.js?v=f3ce6ebd" defer></script>
+<script>
+  /* the docs menu is a <details>: open on wide screens, collapsed on phones */
+  (function () { var d = document.querySelector('.docs-menu'); if (d && window.matchMedia('(max-width: 900px)').matches) d.removeAttribute('open'); })();
+</script>
+</body>
+</html>

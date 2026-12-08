@@ -1,0 +1,384 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Tips and failure modes · RobotDLSS docs</title>
+<meta name="description" content="After this page you can diagnose a bad render, choose resolution and speed settings, and set up a batch job.">
+<meta name="color-scheme" content="light dark">
+<link rel="icon" href="../../static/img/favicon.ico?v=804000a5" sizes="48x48">
+<link rel="icon" href="../../static/img/favicon.svg?v=491abe92" type="image/svg+xml">
+<link rel="apple-touch-icon" href="../../static/img/apple-touch-icon.png?v=ebcd37d4">
+<script>try{var t=localStorage.getItem('rd-theme');if(t==='light'||t==='dark')document.documentElement.dataset.theme=t}catch(e){}</script>
+<link rel="stylesheet" href="../../static/css/site.css?v=fc82b238">
+<link rel="alternate" type="text/markdown" href="../tips.md" title="This page as Markdown">
+</head>
+<body class="is-docs">
+<a class="skip" href="#main">Skip to content</a>
+<header class="nav">
+  <div class="nav-in">
+    <a class="brand" href="../../" aria-label="RobotDLSS home">
+      <img class="brand-mark" src="../../static/img/logo_mark.svg?v=491abe92" width="26" height="26" alt="">
+      <span>Robot<span class="brand-dlss">DLSS</span></span>
+    </a>
+    <nav aria-label="Main">
+      <a class="nav-opt" href="../../#showcase">Showcase</a>
+      <a class="nav-opt" href="../../#applications">Applications</a>
+      <a href="../../docs/" aria-current="true">Docs</a>
+      <a href="https://github.com/allenai/RobotDLSS" rel="noopener">Code</a>
+    </nav>
+    <button type="button" class="theme" data-theme-toggle aria-label="Switch theme">
+      <svg class="i-sun" viewBox="0 0 24 24" width="18" height="18" aria-hidden="true"><circle cx="12" cy="12" r="4.2" fill="none" stroke="currentColor" stroke-width="1.8"/><path d="M12 2.5v2.5M12 19v2.5M2.5 12H5M19 12h2.5M5.3 5.3l1.8 1.8M16.9 16.9l1.8 1.8M5.3 18.7l1.8-1.8M16.9 7.1l1.8-1.8" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/></svg>
+      <svg class="i-moon" viewBox="0 0 24 24" width="18" height="18" aria-hidden="true"><path d="M20 14.2A8 8 0 0 1 9.8 4a8 8 0 1 0 10.2 10.2z" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"/></svg>
+    </button>
+  </div>
+</header>
+<main id="main">
+<div class="docs">
+  <aside class="docs-side">
+    <details class="docs-menu" open>
+      <summary>Documentation</summary>
+      <nav aria-label="Documentation">
+        <ul>
+          <li><a href="../">Documentation</a></li>
+          <li><a href="../quickstart/">Quickstart</a></li>
+          <li><a href="../inputs/">Inputs: the clip folder and the View fields</a></li>
+          <li><a href="../references/">Reference photos</a></li>
+          <li><a href="../tips/" aria-current="page">Tips and failure modes</a></li>
+          <li><a href="../python-api/">Python API</a></li>
+          <li><a href="../cli/">Command line</a></li>
+          <li><a href="../data/">The RobotDLSS-MolmoSpaces dataset</a></li>
+          <li><a href="../rerender/">Re-render a MuJoCo dataset</a></li>
+          <li><a href="../troubleshooting/">Troubleshooting</a></li>
+        </ul>
+        <p class="docs-side-foot"><a href="../../llms.txt">llms.txt</a> · <a href="../../llms-full.txt">llms-full.txt</a></p>
+      </nav>
+    </details>
+  </aside>
+
+  <article class="docs-main">
+    <div class="docs-tools">
+      <button type="button" class="tool" data-copy-md="../tips.md">Copy page as Markdown</button>
+      <a class="tool" href="../tips.md">View as Markdown</a>
+    </div>
+    <h1>Tips and failure modes</h1>
+    <div class="prose">
+<p>After this page you can diagnose a bad render, choose resolution and speed settings, and set up a batch job.</p>
+<p>The sections are ordered by how often the problem occurs and how much it costs. Work from the top.</p>
+<h2 id="1-instance-ids-do-not-match">1. Instance ids do not match <a class="header-anchor" href="#1-instance-ids-do-not-match">#</a></h2>
+<p>Symptom: an object takes the appearance of another object, or a generic appearance, although a reference shows it.</p>
+<p>Cause: the object's number in the simulated <code>ids</code> differs from the number in the reference labels, two objects share
+a number, or the robot is not <code>1</code>.</p>
+<p>Fix: open <code>check.jpg</code> (<a href="../cli/#robotdlss-check">cli.md</a>). The same object must carry the same number in the top row
+(simulated frame) and in the reference rows. Read the <code>note</code> lines of <code>robotdlss check</code>: <code>objects without a reference (ids [...])</code> lists objects that no reference labels.</p>
+<h2 id="2-a-visible-object-has-no-reference">2. A visible object has no reference <a class="header-anchor" href="#2-a-visible-object-has-no-reference">#</a></h2>
+<p>Symptom: the object keeps a simulated or bland look, or its texture changes over time.</p>
+<p>Fix: add a close-up (<code>crop</code> with <code>mask</code> + <code>iid</code>). The robot counts: without a reference with robot pixels labelled
+<code>1</code>, the robot is rendered from the scene photos only. See <a href="../references/">references.md</a>.</p>
+<h2 id="3-depth-in-the-wrong-unit-or-of-the-wrong-kind">3. Depth in the wrong unit or of the wrong kind <a class="header-anchor" href="#3-depth-in-the-wrong-unit-or-of-the-wrong-kind">#</a></h2>
+<p>Symptom: flat or warped surfaces, weak object boundaries; with ray distance, errors that grow towards the image
+borders.</p>
+<p>Fix: depth is planar z in metres. <code>robotdlss check</code> prints the range of frame 0 (<code>depth 0.45..2.10 m</code>) and flags
+ranges that cannot be metres. Common sources: millimetres (ManiSkill), a raw <code>0..1</code> depth buffer, ray distance
+(<code>distance_to_camera</code>). Run the projection test in <a href="../inputs/#verify-the-camera">inputs.md</a>.</p>
+<h2 id="4-wrong-camera-convention">4. Wrong camera convention <a class="header-anchor" href="#4-wrong-camera-convention">#</a></h2>
+<p>Symptom: none that is obvious. Single cameras render normally; cameras of one episode agree less on colours and
+textures, and references with a camera help less.</p>
+<p>Fix: there is no error message for this. Run the projection test in <a href="../inputs/#verify-the-camera">inputs.md</a> for
+every camera once per exporter. Do not trust field names: we have seen a matrix named <code>cam2world_gl</code> that held
+OpenCV-axis poses.</p>
+<h2 id="5-too-few-or-conflicting-references">5. Too few or conflicting references <a class="header-anchor" href="#5-too-few-or-conflicting-references">#</a></h2>
+<p>Symptom: correct layout, but colours drift, surfaces flicker, or the scene looks like a blend of two rooms.</p>
+<p>Fix: give 4 to 8 references that agree with each other. Remove photos that show another state of the scene (other
+table cover, other lighting). Add the aligned frame for every static camera
+(<a href="../references/#the-aligned-frame-camera_of">references.md</a>); it is the largest single gain, about 2.5 dB PSNR in our
+tests. <code>render_info.json</code> lists the references that were used (<code>refs_used</code>) and the aligned frames (<code>aligned</code>).</p>
+<h2 id="6-resolution">6. Resolution <a class="header-anchor" href="#6-resolution">#</a></h2>
+<p><code>short_side=256</code> is the fastest setting and the one the speed numbers refer to (448 x 256 for 16:9 input).
+<code>384</code> and <code>512</code> give sharper pictures at a higher cost per frame and more GPU memory. Guideline:</p>
+<div class="table-wrap"><table>
+<thead>
+<tr>
+<th>use</th>
+<th><code>short_side</code></th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>training data for policies that resize images to 224 to 384 px</td>
+<td>256</td>
+</tr>
+<tr>
+<td>policy evaluation, videos for people</td>
+<td>384 or 512</td>
+</tr>
+</tbody>
+</table></div>
+<p>The output size follows the input aspect, not the input size (<a href="../inputs/#output-size">inputs.md</a>). Upsample the
+output yourself if your pipeline needs the original size.</p>
+<h2 id="batch-rendering-with-speedfast">Batch rendering with <code>speed=&quot;fast&quot;</code> <a class="header-anchor" href="#batch-rendering-with-speedfast">#</a></h2>
+<p><code>fast</code> compiles a program for each new combination of picture size, number of cameras and reference layout. The first
+clip of each combination takes a few minutes; later clips run at full speed. PyTorch also limits how many variants
+one process may compile, about three in our runs. Keep one process on one layout:</p>
+<ul>
+<li>the same resolution (input aspect and <code>short_side</code>) for every clip;</li>
+<li>the same number of cameras, in the same order;</li>
+<li>the same number of references with the same kinds in the same order (we used a fixed set of 7);</li>
+<li>clip lengths padded to a multiple of 64 frames. <code>pad_to</code> does this by default with <code>fast</code>: the last frame is
+repeated and the padding is removed from the result.</li>
+</ul>
+<p>Consequences:</p>
+<ul>
+<li>Padding is rendered. A 70-frame clip costs 128 frames. Cut episodes to lengths just below a multiple of 64, or
+split long ones at multiples of 64.</li>
+<li><code>info[&quot;padded_to&quot;]</code> is the rendered length; <code>info[&quot;ms_per_camera_frame&quot;]</code> is measured over the padded length and
+includes warm-up on the first clip.</li>
+<li>Load the model once per process and loop over clips. Run one process per GPU.</li>
+<li>Mixed data: sort clips by layout and use one process per layout.</li>
+<li>A few clips or changing layouts: use <code>speed=&quot;balanced&quot;</code> (seconds of warm-up, roughly 1.5x slower).</li>
+<li>Policies that read single frames do not need every frame. Rendering every second frame halves the cost; we did
+this for the MolmoSpaces dataset. Pass the true frame rate of the frames you render (<code>fps</code> or <code>times</code>).</li>
+</ul>
+<p>Reference numbers on one H100 with <code>fast</code>, measured through <code>render()</code> on 128-frame clips with 8 reference photos:</p>
+<div class="table-wrap"><table>
+<thead>
+<tr>
+<th>case</th>
+<th>speed</th>
+<th>peak GPU memory</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>one camera at 448 x 256, streamed video</td>
+<td>11.8 FPS (85 ms per frame)</td>
+<td>16.2 GiB</td>
+</tr>
+<tr>
+<td>one camera at 448 x 256, independent frames</td>
+<td>14.9 FPS (67 ms per frame)</td>
+<td>16.2 GiB</td>
+</tr>
+<tr>
+<td>three cameras rendered jointly at short side 256</td>
+<td>56 ms per camera-frame (6.0 FPS of 3-camera frames)</td>
+<td>25.0 GiB</td>
+</tr>
+</tbody>
+</table></div>
+<p><code>balanced</code> gives 8.4 FPS, 10.8 FPS and 82 ms per camera-frame for the same three cases. Streamed video includes the
+long-term memory (<a href="#long-clips">Long clips</a>); <code>memory=False</code> is about 5 to 10 % faster.
+Higher resolution needs more memory (about 21 GiB for two cameras at short side 512).</p>
+<p>These numbers do not include the input preparation on the CPU (image resize, surface normals from depth): about
+26 ms per camera-frame for 896 x 512 inputs. The normals step uses up to 8 threads. If the simulator can render
+normals, write them into the clip; the package then skips that step.</p>
+<h2 id="long-clips">Long clips <a class="header-anchor" href="#long-clips">#</a></h2>
+<p>Frames are rendered as a stream. The first output frame is the anchor of the whole clip; every later frame reads
+the anchor and the previous output, which keeps textures stable from frame to frame. On top of that, every camera
+has a <strong>long-term memory</strong> (on by default, <code>memory=True</code>):</p>
+<ul>
+<li>While the clip streams, each camera stores some of its own output frames in a bank: one about every second, and
+one whenever the camera has turned by about 10 degrees or moved by about 25 cm since the last stored frame. The bank
+holds up to 32 frames; when it is full, older frames are thinned out, so it always spans the whole clip so far.</li>
+<li>Every frame reads the bank of its camera through a small learned reader (128 tokens) and a separate, learned gate
+in each attention layer. A region that leaves the view and comes back, or a static background over minutes, keeps
+the look it had earlier instead of drifting.</li>
+<li>The bank is read once per frame, at a fixed size. With <code>fast</code>, the memory made a 128-frame clip about 8 % slower
+and a 700-frame clip with a full bank about 20 % slower. With <code>speed=&quot;fast&quot;</code> it does not change the compiled
+program between clips.</li>
+</ul>
+<p>How to use it:</p>
+<ul>
+<li><strong>Render a long episode in one call.</strong> The bank lives for one <code>render</code> call and starts empty in the next one.
+Splitting an episode into clips throws the memory away at every cut, and each clip starts again from the
+references, so the look can jump at the cut. With <code>fast</code> and <code>balanced</code>, inputs go to the GPU in chunks of 64
+frames and outputs go back to the host frame by frame, so GPU memory stays about the same for long clips; host
+memory holds the whole clip. Input preparation on the CPU grows with the clip (about 10 minutes for 2048 frames
+at 896 x 512); pass the simulator's normals, or inputs closer to the rendered size, to shorten it.</li>
+<li>Give every static camera an aligned frame. It ties the background to a fixed picture from the first frame on; the
+memory then keeps what the model added (for example in-filled regions) the same over time.</li>
+<li><code>reanchor_every_s=N</code> (command line: <code>--reanchor-every-s N</code>) renders a new anchor every <code>N</code> seconds. Use it for long
+clips whose content changes a lot, for example a camera that moves to another part of the room. The bank is kept
+across re-anchors, so regions seen before keep their look; the appearance may still change slightly at a
+re-anchor frame.</li>
+<li><code>memory=False</code> (command line: <code>--no-memory</code>) turns the memory off; each frame then reads only the anchor and the
+previous frame. Use it to compare, or for clips of a few seconds, where it makes little difference.</li>
+<li><code>info[&quot;memory&quot;]</code> (with <code>return_info=True</code>, and in <code>render_info.json</code>) lists per camera the times of the frames that
+were in the bank at the end of the clip.</li>
+<li>The memory keeps static content stable; it does not freeze moving content. Shadows and reflections that the moving
+robot casts still change from frame to frame, though less than in a real recording.</li>
+<li><code>temporal=False</code> (command line: <code>--per-frame</code>) renders every frame on its own. It is slightly faster and it
+flickers on video. Use it for unordered image sets.</li>
+</ul>
+<h2 id="moving-cameras">Moving cameras <a class="header-anchor" href="#moving-cameras">#</a></h2>
+<ul>
+<li>Set <code>static=False</code> and give one pose per frame, <code>(T, 4, 4)</code>.</li>
+<li>A moving camera cannot have an aligned frame (<code>camera_of</code>). Its appearance comes from the scene photos and object
+close-ups, and from the other cameras of the same call.</li>
+<li>Render a wrist camera together with a static camera of the same episode, static camera first.</li>
+<li>If the first frame of a moving camera shows little of the scene (a wrist camera looking at the table), the anchor
+carries little information. Consider <code>reanchor_every_s</code>.</li>
+</ul>
+<h2 id="multi-camera">Multi-camera <a class="header-anchor" href="#multi-camera">#</a></h2>
+<ul>
+<li>Put all cameras of one episode into one <code>render</code> call (one clip folder). They attend to each other, which keeps
+an object's appearance the same in every view.</li>
+<li>1 to 5 cameras per call; 5 cameras at short side 256 were tested on an 80 GB GPU. On smaller GPUs, render groups of
+cameras and keep the main static camera in each group.</li>
+<li>All cameras need the same number of frames and the same time stamps.</li>
+<li>Rendering a subset of the cameras with the same reference folder is fine: an aligned photo of a camera that is
+not in the call is used as a scene overview.</li>
+<li>Without camera poses the cameras still render together, but they agree less
+(<a href="../inputs/#without-camera-poses">inputs.md</a>).</li>
+<li>Poses must share one world frame. The first camera's pose at frame 0 is used as the origin internally.</li>
+<li>GPU memory grows with the number of cameras and with <code>short_side</code>.</li>
+</ul>
+<h2 id="in-fill-of-unmodelled-background">In-fill of unmodelled background <a class="header-anchor" href="#in-fill-of-unmodelled-background">#</a></h2>
+<p>When the simulator models only the robot and the objects, mark everything else as in-fill: depth invalid and id 255
+(<a href="../inputs/#in-fill">inputs.md</a>). The model paints those pixels from the references.</p>
+<ul>
+<li>Best: a static camera with an aligned frame that shows the real background from that viewpoint.</li>
+<li>Works: photos of the background from other viewpoints. The model moves the content across views; expect lower
+fidelity.</li>
+<li>Does not work: in-fill with no reference of that region. The model invents a background and it may change over
+time.</li>
+<li>Keep in-fill for what the simulator lacks. Pixels with valid depth and ids follow the simulated geometry more
+precisely.</li>
+</ul>
+<h2 id="what-the-model-cannot-do">What the model cannot do <a class="header-anchor" href="#what-the-model-cannot-do">#</a></h2>
+<ul>
+<li><strong>It follows the simulated geometry.</strong> It does not add, remove or move objects. Something that is not in the
+simulated frame appears in the output only through in-fill, copied from a reference.</li>
+<li><strong>It copies the references.</strong> Wrong or contradictory references give wrong output. It does not correct them.</li>
+<li><strong>Text and fine print</strong> on objects may be blurred or garbled, most of all at <code>short_side=256</code>.</li>
+<li><strong>Transparent, reflective and deformable objects</strong> are the weakest cases: glass, mirrors, liquids, cloth and rope
+depend on effects that depth and ids describe poorly.</li>
+<li><strong>Views far from the references</strong>: sides of an object that no reference shows are guessed.</li>
+<li><strong>Lighting</strong> is taken from the references. Moving lights and physically exact shadows are not modelled.</li>
+<li><strong>Unusual viewpoints and scenes</strong> far from tabletop, household and lab manipulation may give lower quality.</li>
+<li><strong>Closed-loop use</strong> (one frame at a time, as a policy acts): the public API renders whole clips. See
+<a href="#not-available-yet">Not available yet</a>.</li>
+<li>Outputs are not bit-identical across GPU models. The <code>fast</code> path matches the plain PyTorch path to about 54 dB
+PSNR or more on short clips; on long streamed clips the small differences add up (about 45 dB after 700 frames).</li>
+</ul>
+<h2 id="not-available-yet">Not available yet <a class="header-anchor" href="#not-available-yet">#</a></h2>
+<ul>
+<li><strong>A frame-by-frame online session</strong> (planned): feed one simulated frame, get one rendered frame, with the
+temporal context kept between calls. This is what policy evaluation in a running simulator needs. Today <code>render</code>
+takes whole clips. Two ways to work with that:
+<ul>
+<li>open-loop: record the episode in the simulator first, then render it as one clip;</li>
+<li>closed-loop: call <code>render</code> once per step with one-frame views, <code>temporal=False</code> and <code>pad_to=0</code>. Frames are then
+independent, so expect flicker, and the references are processed again on every call.</li>
+</ul>
+</li>
+<li>Other missing features are listed in <a href="../python-api/#not-available-yet">python-api.md</a>.</li>
+</ul>
+<h2 id="judge-the-output-quickly">Judge the output quickly <a class="header-anchor" href="#judge-the-output-quickly">#</a></h2>
+<ol>
+<li>
+<p><strong>Side-by-side video.</strong> Input left, output right, same size:</p>
+<pre><code class="language-python">import cv2
+import numpy as np
+from robotdlss import load_clip
+from robotdlss.clip import write_video
+
+def fit(frames, h, w):
+    &quot;&quot;&quot;Centre-crop (T, H, W, 3) to the aspect of (h, w), then resize.&quot;&quot;&quot;
+    H, W = frames.shape[1:3]
+    if W * h &gt; H * w:
+        cw = round(H * w / h)
+        frames = frames[:, :, (W - cw) // 2:(W - cw) // 2 + cw]
+    else:
+        ch = round(W * h / w)
+        frames = frames[:, (H - ch) // 2:(H - ch) // 2 + ch]
+    return np.stack([cv2.resize(f, (w, h), interpolation=cv2.INTER_AREA) for f in frames])
+
+clip = load_clip(&quot;my_clip&quot;)
+view = clip.views[0]
+out = res[view.name]                               # res: the dictionary returned by render
+side = np.concatenate([fit(view.rgb, *out.shape[1:3]), out], axis=2)
+write_video(&quot;side_by_side.mp4&quot;, side, clip.fps)
+</code></pre>
+</li>
+<li>
+<p><strong>Layout.</strong> Object and robot outlines must coincide in both halves in every frame. If they do not, the input
+arrays are inconsistent (depth or ids from another frame than the RGB).</p>
+</li>
+<li>
+<p><strong>Static regions.</strong> With a static camera, watch the table and the walls. They should not shimmer. A number for
+it: the mean absolute difference between consecutive output frames inside the background (<code>ids == 0</code>, resized to
+the output size); compare it with the same number for a real video of your camera.</p>
+</li>
+<li>
+<p><strong>Identity.</strong> Pause on a frame where every object is visible and compare each object with its close-up.</p>
+</li>
+<li>
+<p><strong>First and last frame.</strong> Compare them for a region that did not move. A visible change is drift
+(<a href="#long-clips">Long clips</a>).</p>
+</li>
+<li>
+<p><strong><code>render_info.json</code>.</strong> <code>refs_used</code>, <code>aligned</code>, <code>refs_without_their_camera</code> and <code>infill_share</code> must match what
+you intended.</p>
+</li>
+</ol>
+
+    </div>
+    <nav class="docs-pager" aria-label="Previous and next page">
+<a class="prev" href="../references/"><span>Previous</span>Reference photos</a><a class="next" href="../python-api/"><span>Next</span>Python API</a>    </nav>
+  </article>
+
+  <aside class="docs-toc" aria-label="On this page">
+    <p>On this page</p>
+    <ul>
+      <li><a href="#1-instance-ids-do-not-match">1. Instance ids do not match</a>
+      </li>
+      <li><a href="#2-a-visible-object-has-no-reference">2. A visible object has no reference</a>
+      </li>
+      <li><a href="#3-depth-in-the-wrong-unit-or-of-the-wrong-kind">3. Depth in the wrong unit or of the wrong kind</a>
+      </li>
+      <li><a href="#4-wrong-camera-convention">4. Wrong camera convention</a>
+      </li>
+      <li><a href="#5-too-few-or-conflicting-references">5. Too few or conflicting references</a>
+      </li>
+      <li><a href="#6-resolution">6. Resolution</a>
+      </li>
+      <li><a href="#batch-rendering-with-speedfast">Batch rendering with speed=&#34;fast&#34;</a>
+      </li>
+      <li><a href="#long-clips">Long clips</a>
+      </li>
+      <li><a href="#moving-cameras">Moving cameras</a>
+      </li>
+      <li><a href="#multi-camera">Multi-camera</a>
+      </li>
+      <li><a href="#in-fill-of-unmodelled-background">In-fill of unmodelled background</a>
+      </li>
+      <li><a href="#what-the-model-cannot-do">What the model cannot do</a>
+      </li>
+      <li><a href="#not-available-yet">Not available yet</a>
+      </li>
+      <li><a href="#judge-the-output-quickly">Judge the output quickly</a>
+      </li>
+    </ul>
+  </aside>
+</div>
+</main>
+<footer class="foot">
+  <div class="foot-in">
+    <p class="foot-links">
+      <a href="../../docs/">Docs</a>
+      <a href="https://github.com/allenai/RobotDLSS" rel="noopener">Code</a>
+      <a href="https://huggingface.co/allenai/RobotDLSS" rel="noopener">Model</a>
+      <a href="https://huggingface.co/datasets/allenai/RobotDLSS-MolmoSpaces" rel="noopener">Data</a>
+      <a href="../../llms.txt">llms.txt</a>
+    </p>
+    <p>DLSS is a trademark of NVIDIA Corporation. This project is not affiliated with or endorsed by NVIDIA.</p>
+  </div>
+</footer>
+<script src="../../static/js/site.js?v=f3ce6ebd" defer></script>
+<script>
+  /* the docs menu is a <details>: open on wide screens, collapsed on phones */
+  (function () { var d = document.querySelector('.docs-menu'); if (d && window.matchMedia('(max-width: 900px)').matches) d.removeAttribute('open'); })();
+</script>
+</body>
+</html>

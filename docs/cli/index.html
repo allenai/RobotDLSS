@@ -1,0 +1,453 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Command line · RobotDLSS docs</title>
+<meta name="description" content="After this page you can validate and render a clip folder from the shell and read every message the tool prints.">
+<meta name="color-scheme" content="light dark">
+<link rel="icon" href="../../static/img/favicon.ico?v=804000a5" sizes="48x48">
+<link rel="icon" href="../../static/img/favicon.svg?v=491abe92" type="image/svg+xml">
+<link rel="apple-touch-icon" href="../../static/img/apple-touch-icon.png?v=ebcd37d4">
+<script>try{var t=localStorage.getItem('rd-theme');if(t==='light'||t==='dark')document.documentElement.dataset.theme=t}catch(e){}</script>
+<link rel="stylesheet" href="../../static/css/site.css?v=fc82b238">
+<link rel="alternate" type="text/markdown" href="../cli.md" title="This page as Markdown">
+</head>
+<body class="is-docs">
+<a class="skip" href="#main">Skip to content</a>
+<header class="nav">
+  <div class="nav-in">
+    <a class="brand" href="../../" aria-label="RobotDLSS home">
+      <img class="brand-mark" src="../../static/img/logo_mark.svg?v=491abe92" width="26" height="26" alt="">
+      <span>Robot<span class="brand-dlss">DLSS</span></span>
+    </a>
+    <nav aria-label="Main">
+      <a class="nav-opt" href="../../#showcase">Showcase</a>
+      <a class="nav-opt" href="../../#applications">Applications</a>
+      <a href="../../docs/" aria-current="true">Docs</a>
+      <a href="https://github.com/allenai/RobotDLSS" rel="noopener">Code</a>
+    </nav>
+    <button type="button" class="theme" data-theme-toggle aria-label="Switch theme">
+      <svg class="i-sun" viewBox="0 0 24 24" width="18" height="18" aria-hidden="true"><circle cx="12" cy="12" r="4.2" fill="none" stroke="currentColor" stroke-width="1.8"/><path d="M12 2.5v2.5M12 19v2.5M2.5 12H5M19 12h2.5M5.3 5.3l1.8 1.8M16.9 16.9l1.8 1.8M5.3 18.7l1.8-1.8M16.9 7.1l1.8-1.8" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/></svg>
+      <svg class="i-moon" viewBox="0 0 24 24" width="18" height="18" aria-hidden="true"><path d="M20 14.2A8 8 0 0 1 9.8 4a8 8 0 1 0 10.2 10.2z" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"/></svg>
+    </button>
+  </div>
+</header>
+<main id="main">
+<div class="docs">
+  <aside class="docs-side">
+    <details class="docs-menu" open>
+      <summary>Documentation</summary>
+      <nav aria-label="Documentation">
+        <ul>
+          <li><a href="../">Documentation</a></li>
+          <li><a href="../quickstart/">Quickstart</a></li>
+          <li><a href="../inputs/">Inputs: the clip folder and the View fields</a></li>
+          <li><a href="../references/">Reference photos</a></li>
+          <li><a href="../tips/">Tips and failure modes</a></li>
+          <li><a href="../python-api/">Python API</a></li>
+          <li><a href="../cli/" aria-current="page">Command line</a></li>
+          <li><a href="../data/">The RobotDLSS-MolmoSpaces dataset</a></li>
+          <li><a href="../rerender/">Re-render a MuJoCo dataset</a></li>
+          <li><a href="../troubleshooting/">Troubleshooting</a></li>
+        </ul>
+        <p class="docs-side-foot"><a href="../../llms.txt">llms.txt</a> · <a href="../../llms-full.txt">llms-full.txt</a></p>
+      </nav>
+    </details>
+  </aside>
+
+  <article class="docs-main">
+    <div class="docs-tools">
+      <button type="button" class="tool" data-copy-md="../cli.md">Copy page as Markdown</button>
+      <a class="tool" href="../cli.md">View as Markdown</a>
+    </div>
+    <h1>Command line</h1>
+    <div class="prose">
+<p>After this page you can validate and render a clip folder from the shell and read every message the tool prints.</p>
+<pre><code class="language-text">robotdlss render &lt;clip&gt; --out &lt;dir&gt;     render a clip folder to &lt;dir&gt;/&lt;camera&gt;.mp4
+robotdlss check  &lt;clip&gt;                 validate a clip folder without a GPU; writes &lt;clip&gt;/check.jpg
+robotdlss info                          versions, GPU, the Hugging Face cache folder
+</code></pre>
+<p><code>python -m robotdlss ...</code> is the same program. The clip folder is described in
+<a href="../inputs/#the-clip-folder">inputs.md</a>.</p>
+<h2 id="robotdlss-render"><code>robotdlss render</code> <a class="header-anchor" href="#robotdlss-render">#</a></h2>
+<pre><code class="language-bash">robotdlss render my_clip --out out/my_clip
+</code></pre>
+<div class="table-wrap"><table>
+<thead>
+<tr>
+<th>argument</th>
+<th>default</th>
+<th>meaning</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>clip</code></td>
+<td>required</td>
+<td>the clip folder</td>
+</tr>
+<tr>
+<td><code>--out DIR</code></td>
+<td>required</td>
+<td>output folder</td>
+</tr>
+<tr>
+<td><code>--short-side N</code></td>
+<td><code>256</code></td>
+<td>render resolution (256 fastest; 384 / 512 sharper)</td>
+</tr>
+<tr>
+<td><code>--speed {fast,balanced,exact,reference}</code></td>
+<td><code>fast</code></td>
+<td>execution path (<a href="../python-api/#robotdlssfrom_pretrained">python-api.md</a>)</td>
+</tr>
+<tr>
+<td><code>--per-frame</code></td>
+<td>off</td>
+<td>render every frame on its own (no temporal context)</td>
+</tr>
+<tr>
+<td><code>--no-memory</code></td>
+<td>off</td>
+<td>do not use the long-term memory: each frame reads only the first and the previous output frame (<a href="../tips/#long-clips">tips.md</a>)</td>
+</tr>
+<tr>
+<td><code>--max-frames N</code></td>
+<td><code>0</code></td>
+<td>read, check and render only the first <code>N</code> frames; <code>0</code> = all</td>
+</tr>
+<tr>
+<td><code>--png</code></td>
+<td>off</td>
+<td>write PNG frames instead of mp4</td>
+</tr>
+<tr>
+<td><code>--model PATH_OR_ID</code></td>
+<td><code>allenai/RobotDLSS</code></td>
+<td>local folder or Hub id of the RobotDLSS weights</td>
+</tr>
+<tr>
+<td><code>--flux PATH_OR_ID</code></td>
+<td><code>black-forest-labs/FLUX.2-klein-4B</code></td>
+<td>local folder or Hub id of FLUX.2 [klein] 4B</td>
+</tr>
+<tr>
+<td><code>--revision REV</code></td>
+<td>none</td>
+<td>revision (branch, tag, commit) of the weights repository</td>
+</tr>
+<tr>
+<td><code>--device DEV</code></td>
+<td><code>cuda</code></td>
+<td>torch device</td>
+</tr>
+<tr>
+<td><code>--max-refs N</code></td>
+<td><code>8</code></td>
+<td>use at most this many references, in the order of <code>refs.json</code></td>
+</tr>
+<tr>
+<td><code>--no-infill</code></td>
+<td>off</td>
+<td>do not fill pixels without geometry from the references</td>
+</tr>
+<tr>
+<td><code>--no-aligned</code></td>
+<td>off</td>
+<td>do not use same-camera photos (<code>camera_of</code>) as aligned frames</td>
+</tr>
+<tr>
+<td><code>--reanchor-every-s N</code></td>
+<td>none</td>
+<td>render a new anchor frame every <code>N</code> seconds</td>
+</tr>
+<tr>
+<td><code>--pad-to N</code></td>
+<td>64 with <code>--speed fast</code>, else none</td>
+<td>pad clips to a multiple of <code>N</code> frames; <code>0</code> = no padding</td>
+</tr>
+</tbody>
+</table></div>
+<p>What it does:</p>
+<ol>
+<li>Runs the validation of <code>robotdlss check</code> on the frames it will render (without the sheet). With any <code>PROBLEM</code> it
+prints <code>fix the problems above (or see docs/inputs.md), then render again</code> and exits with code 1.</li>
+<li>With <code>--speed fast</code>, prints
+<code>[robotdlss] speed fast: the first clip of a new picture size compiles for a few minutes (use --speed balanced for a quick test)</code>.</li>
+<li>Loads the model. The first use downloads the model files.</li>
+<li>Renders all cameras of the clip together and writes:
+<ul>
+<li><code>&lt;out&gt;/&lt;camera&gt;.mp4</code> (H.264; needs PyAV, the extra <code>robotdlss[video]</code>), or with <code>--png</code> or without PyAV
+<code>&lt;out&gt;/&lt;camera&gt;/000000.png, ...</code>;</li>
+<li><code>&lt;out&gt;/render_info.json</code> (the <code>info</code> dictionary of <a href="../python-api/#robotdlssrender">python-api.md</a>). Check its
+<code>aligned</code> and <code>refs_without_their_camera</code> lists: a misspelt <code>camera_of</code> shows up in the second one.</li>
+</ul>
+</li>
+<li>Prints <code>[robotdlss] wrote &lt;out&gt;: {&lt;camera&gt;: [T, h, w, 3]}, &lt;ms&gt; ms per camera-frame (includes warm-up on the first clip)</code>.</li>
+</ol>
+<p>Exit code 0 on success.</p>
+<p>Examples:</p>
+<pre><code class="language-bash">robotdlss render examples/lab_clip --out out/test --speed balanced --max-frames 16 --png   # quick look
+robotdlss render my_clip --out out/my_clip --short-side 512 --speed balanced               # sharper
+robotdlss render my_clip --out out/my_clip --speed balanced                               # long clip: one call, memory on
+robotdlss render my_clip --out out/my_clip --speed balanced --reanchor-every-s 10          # long clip, content changes a lot
+robotdlss render my_clip --out out/my_clip --model weights/robotdlss --flux weights/flux2-klein-4b   # offline
+</code></pre>
+<p>The default <code>--speed fast</code> compiles for a few minutes on the first clip of a process. Each <code>robotdlss render</code> call is
+a new process, so use <code>--speed balanced</code> for single clips and the Python API with one long-lived process for batches
+(<a href="../tips/#batch-rendering-with-speedfast">tips.md</a>).</p>
+<h2 id="robotdlss-check"><code>robotdlss check</code> <a class="header-anchor" href="#robotdlss-check">#</a></h2>
+<pre><code class="language-bash">robotdlss check my_clip
+</code></pre>
+<div class="table-wrap"><table>
+<thead>
+<tr>
+<th>argument</th>
+<th>meaning</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>clip</code></td>
+<td>the clip folder</td>
+</tr>
+<tr>
+<td><code>--no-sheet</code></td>
+<td>do not write <code>check.jpg</code></td>
+</tr>
+</tbody>
+</table></div>
+<p>No GPU and no model files are needed. It loads the whole clip, prints <code>note</code> and <code>PROBLEM</code> lines, writes
+<code>&lt;clip&gt;/check.jpg</code>, and ends with <code>OK: 0 problem(s)</code> or <code>NOT OK: &lt;n&gt; problem(s)</code>. Exit code 0 when there is no
+problem, 1 otherwise.</p>
+<p>Example output:</p>
+<pre><code class="language-text">  note     2 camera(s), 96 frames, 15 fps, convention opengl
+  note     camera front: depth 0.52..2.31 m, 0% without a hit
+  note     camera front: ids [0, 1, 10, 11]
+  note     camera wrist: depth 0.01..1.87 m, 3% without a hit
+  note     camera wrist: nearest depth 6.2 mm (fine for a wrist camera; check the unit otherwise)
+  note     camera wrist: ids [0, 1, 10, 11]
+  wrote    my_clip/check.jpg (frame 0 of every camera with id outlines, then the references)
+OK: 0 problem(s)
+</code></pre>
+<h3 id="problem-lines-must-be-fixed"><code>PROBLEM</code> lines (must be fixed) <a class="header-anchor" href="#problem-lines-must-be-fixed">#</a></h3>
+<div class="table-wrap"><table>
+<thead>
+<tr>
+<th>message</th>
+<th>fix</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>camera X: rgb must be (T, H, W, 3) uint8, got ...</code></td>
+<td>write 8-bit RGB frames</td>
+</tr>
+<tr>
+<td><code>camera X: depth (...) does not match rgb (...)</code></td>
+<td>depth must have the frame count and size of the RGB</td>
+</tr>
+<tr>
+<td><code>camera X: depth range A..B does not look like metres</code></td>
+<td>frame 0 has valid depth above 100 m or below 1 mm: convert to metres; set far or missing pixels to 0</td>
+</tr>
+<tr>
+<td><code>camera X: depth has no valid pixel in frame 0</code></td>
+<td>depth is all 0 / inf / nan: wrong key, wrong unit or an empty buffer</td>
+</tr>
+<tr>
+<td><code>camera X: ids must be (T, H, W) uint8, got ...</code></td>
+<td>cast after mapping into 0..255</td>
+</tr>
+<tr>
+<td><code>camera X: ids [...] are reserved (use 0 background, 1 robot, 10..254 objects, 255 unknown)</code></td>
+<td>move those objects to 10 or above</td>
+</tr>
+<tr>
+<td><code>camera X: a moving camera needs one cam_to_world per frame, (T, 4, 4)</code></td>
+<td>store a pose per frame, or set <code>&quot;static&quot;: true</code> when the camera is fixed</td>
+</tr>
+<tr>
+<td><code>&lt;clip&gt;/refs/refs.json is missing: at least one reference photo is needed</code></td>
+<td>add references (<a href="../references/">references.md</a>)</td>
+</tr>
+<tr>
+<td><code>refs.json lists no reference</code></td>
+<td>add at least one entry</td>
+</tr>
+<tr>
+<td><code>reference 'F': file not found</code></td>
+<td>path is relative to <code>refs/</code></td>
+</tr>
+<tr>
+<td><code>reference F: kind must be frame | overview | crop | isolated, got ...</code></td>
+<td>fix <code>kind</code></td>
+</tr>
+<tr>
+<td><code>reference F: an object photo needs 'iid' and 'mask'</code></td>
+<td>add both for <code>crop</code> and <code>isolated</code></td>
+</tr>
+<tr>
+<td><code>reference F: mask 'M' not found</code> / <code>iid_map 'M' not found</code></td>
+<td>fix the path</td>
+</tr>
+<tr>
+<td><code>reference F: camera_of 'C' is a moving camera (only a static camera can have an aligned photo; remove camera_of)</code></td>
+<td>remove <code>camera_of</code> and give the photo as <code>overview</code>, or set <code>&quot;static&quot;: true</code> if the camera really is fixed</td>
+</tr>
+<tr>
+<td><code>reference F: a camera_of photo must have the camera's aspect ratio (WxH vs WxH)</code></td>
+<td>crop the photo to the camera's aspect ratio (within 1 %) and field of view</td>
+</tr>
+</tbody>
+</table></div>
+<h3 id="note-lines-read-and-decide"><code>note</code> lines (read and decide) <a class="header-anchor" href="#note-lines-read-and-decide">#</a></h3>
+<div class="table-wrap"><table>
+<thead>
+<tr>
+<th>message</th>
+<th>meaning</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>N camera(s), T frames, F fps, convention C</code></td>
+<td>summary; confirm the convention</td>
+</tr>
+<tr>
+<td><code>camera X: depth A..B m, P% without a hit</code></td>
+<td>range of valid depth in frame 0; compare with the real scene size</td>
+</tr>
+<tr>
+<td><code>camera X: nearest depth D mm (fine for a wrist camera; check the unit otherwise)</code></td>
+<td>valid depth below 1 cm in frame 0; expected only when something is right in front of the lens</td>
+</tr>
+<tr>
+<td><code>camera X: no depth (rendering works, geometry cues are weaker)</code></td>
+<td>export depth when you can; without depth there is also no in-fill for this camera</td>
+</tr>
+<tr>
+<td><code>camera X: ids [...]</code></td>
+<td>ids found in a sample of frames; confirm robot = 1 and one id per object</td>
+</tr>
+<tr>
+<td><code>camera X: no instance ids (references are matched by content only)</code></td>
+<td>export ids when you can</td>
+</tr>
+<tr>
+<td><code>camera X: no focal length (a 60 degree horizontal field of view is assumed)</code></td>
+<td>set <code>focal</code> in <code>clip.json</code></td>
+</tr>
+<tr>
+<td><code>camera X: no cam_to_world (no camera rays)</code></td>
+<td>supported, weaker mode: no ray geometry across cameras and references; a static camera still uses its aligned frame (<a href="../inputs/#without-camera-poses">inputs.md</a>). Add poses when you know them</td>
+</tr>
+<tr>
+<td><code>N references: only the first 8 are used (order them by usefulness)</code></td>
+<td>reorder or remove entries</td>
+</tr>
+<tr>
+<td><code>reference F: no iid_map (the whole photo counts as unknown, id 255)</code></td>
+<td>add an id map to scene photos</td>
+</tr>
+<tr>
+<td><code>reference F: camera_of 'C' is not a camera of this clip [...]; it is used as a scene overview</code></td>
+<td>fine when you render a subset of the cameras with a shared reference folder; otherwise fix the camera name, because the photo is not used as an aligned frame</td>
+</tr>
+<tr>
+<td><code>objects without a reference (ids [...]): they are rendered from the scene photos only</code></td>
+<td>add close-ups for these object ids</td>
+</tr>
+<tr>
+<td><code>reference ids [...] do not appear in the simulated frames that were checked</code></td>
+<td>a mislabelled reference, or an object that is not in this clip (object ids 10..254 only)</td>
+</tr>
+<tr>
+<td><code>no check sheet (...)</code></td>
+<td>the sheet could not be drawn; the reason is in brackets</td>
+</tr>
+</tbody>
+</table></div>
+<h3 id="what-the-check-does-not-cover">What the check does not cover <a class="header-anchor" href="#what-the-check-does-not-cover">#</a></h3>
+<ul>
+<li>The axis convention of the camera poses. Run the projection test in <a href="../inputs/#verify-the-camera">inputs.md</a>.</li>
+<li>Depth and ids beyond a sample: the depth range is read from frame 0, the ids from about 8 frames.</li>
+<li>Whether a <code>camera_of</code> photo is really pixel-aligned with its camera. Only the aspect ratio is tested; look at
+<code>check.jpg</code>.</li>
+<li>Whether references agree with each other.</li>
+</ul>
+<h3 id="reading-checkjpg">Reading <code>check.jpg</code> <a class="header-anchor" href="#reading-checkjpg">#</a></h3>
+<ul>
+<li>Top row: frame 0 of every camera. Each instance other than background (0) and unknown (255) has a coloured
+outline and its id number.</li>
+<li>Rows below: the first 8 references, four per row, with the outline of their mask or id map.</li>
+</ul>
+<p>Confirm:</p>
+<ol>
+<li>Outlines sit exactly on the robot and the objects in the simulated frames (ids belong to the same frame as the
+RGB).</li>
+<li>The robot is <code>1</code> everywhere.</li>
+<li>Each object has the same number in the simulated frame and in its references.</li>
+<li>Masks cover the whole object and nothing else.</li>
+<li>A <code>camera_of</code> photo shows the same viewpoint as the camera's frame above it.</li>
+</ol>
+<h2 id="robotdlss-info"><code>robotdlss info</code> <a class="header-anchor" href="#robotdlss-info">#</a></h2>
+<pre><code class="language-bash">robotdlss info
+</code></pre>
+<p>Prints the versions of <code>robotdlss</code>, Python and torch, whether CUDA is available, the name and memory of GPU 0, the
+folder where model files are cached, and the versions of <code>diffusers</code>, <code>transformers</code>, <code>peft</code>, <code>safetensors</code>, <code>triton</code>
+and <code>av</code>. Exit code 0.</p>
+<pre><code class="language-text">robotdlss 0.2.0, python 3.12.8
+torch 2.13.0+cu129, cuda available True
+gpu NVIDIA H100 80GB HBM3, 79 GiB
+model files are cached under /home/me/.cache/huggingface/hub
+diffusers 0.39.0
+transformers 4.57.6
+peft 0.21.0
+safetensors ...
+triton 3.7.1
+av ...
+</code></pre>
+<p>The versions shown are the tested ones. <code>transformers</code> must be below 5. <code>av: not installed</code> only means that results
+are written as PNG frames; any other <code>&lt;package&gt;: not installed</code> line means the installation is incomplete
+(<a href="../troubleshooting/">troubleshooting.md</a>).</p>
+
+    </div>
+    <nav class="docs-pager" aria-label="Previous and next page">
+<a class="prev" href="../python-api/"><span>Previous</span>Python API</a><a class="next" href="../data/"><span>Next</span>The RobotDLSS-MolmoSpaces dataset</a>    </nav>
+  </article>
+
+  <aside class="docs-toc" aria-label="On this page">
+    <p>On this page</p>
+    <ul>
+      <li><a href="#robotdlss-render">robotdlss render</a>
+      </li>
+      <li><a href="#robotdlss-check">robotdlss check</a>
+        <ul><li><a href="#problem-lines-must-be-fixed">PROBLEM lines (must be fixed)</a></li><li><a href="#note-lines-read-and-decide">note lines (read and decide)</a></li><li><a href="#what-the-check-does-not-cover">What the check does not cover</a></li><li><a href="#reading-checkjpg">Reading check.jpg</a></li></ul>
+      </li>
+      <li><a href="#robotdlss-info">robotdlss info</a>
+      </li>
+    </ul>
+  </aside>
+</div>
+</main>
+<footer class="foot">
+  <div class="foot-in">
+    <p class="foot-links">
+      <a href="../../docs/">Docs</a>
+      <a href="https://github.com/allenai/RobotDLSS" rel="noopener">Code</a>
+      <a href="https://huggingface.co/allenai/RobotDLSS" rel="noopener">Model</a>
+      <a href="https://huggingface.co/datasets/allenai/RobotDLSS-MolmoSpaces" rel="noopener">Data</a>
+      <a href="../../llms.txt">llms.txt</a>
+    </p>
+    <p>DLSS is a trademark of NVIDIA Corporation. This project is not affiliated with or endorsed by NVIDIA.</p>
+  </div>
+</footer>
+<script src="../../static/js/site.js?v=f3ce6ebd" defer></script>
+<script>
+  /* the docs menu is a <details>: open on wide screens, collapsed on phones */
+  (function () { var d = document.querySelector('.docs-menu'); if (d && window.matchMedia('(max-width: 900px)').matches) d.removeAttribute('open'); })();
+</script>
+</body>
+</html>

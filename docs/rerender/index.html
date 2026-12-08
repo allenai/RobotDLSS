@@ -1,0 +1,510 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Re-render a MuJoCo dataset · RobotDLSS docs</title>
+<meta name="description" content="After this page you can turn a whole MuJoCo dataset in the MolmoSpaces layout into photorealistic videos with RobotDLSS, check the result, and get a new split that training code can read like the original one.">
+<meta name="color-scheme" content="light dark">
+<link rel="icon" href="../../static/img/favicon.ico?v=804000a5" sizes="48x48">
+<link rel="icon" href="../../static/img/favicon.svg?v=491abe92" type="image/svg+xml">
+<link rel="apple-touch-icon" href="../../static/img/apple-touch-icon.png?v=ebcd37d4">
+<script>try{var t=localStorage.getItem('rd-theme');if(t==='light'||t==='dark')document.documentElement.dataset.theme=t}catch(e){}</script>
+<link rel="stylesheet" href="../../static/css/site.css?v=fc82b238">
+<link rel="alternate" type="text/markdown" href="../rerender.md" title="This page as Markdown">
+</head>
+<body class="is-docs">
+<a class="skip" href="#main">Skip to content</a>
+<header class="nav">
+  <div class="nav-in">
+    <a class="brand" href="../../" aria-label="RobotDLSS home">
+      <img class="brand-mark" src="../../static/img/logo_mark.svg?v=491abe92" width="26" height="26" alt="">
+      <span>Robot<span class="brand-dlss">DLSS</span></span>
+    </a>
+    <nav aria-label="Main">
+      <a class="nav-opt" href="../../#showcase">Showcase</a>
+      <a class="nav-opt" href="../../#applications">Applications</a>
+      <a href="../../docs/" aria-current="true">Docs</a>
+      <a href="https://github.com/allenai/RobotDLSS" rel="noopener">Code</a>
+    </nav>
+    <button type="button" class="theme" data-theme-toggle aria-label="Switch theme">
+      <svg class="i-sun" viewBox="0 0 24 24" width="18" height="18" aria-hidden="true"><circle cx="12" cy="12" r="4.2" fill="none" stroke="currentColor" stroke-width="1.8"/><path d="M12 2.5v2.5M12 19v2.5M2.5 12H5M19 12h2.5M5.3 5.3l1.8 1.8M16.9 16.9l1.8 1.8M5.3 18.7l1.8-1.8M16.9 7.1l1.8-1.8" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/></svg>
+      <svg class="i-moon" viewBox="0 0 24 24" width="18" height="18" aria-hidden="true"><path d="M20 14.2A8 8 0 0 1 9.8 4a8 8 0 1 0 10.2 10.2z" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"/></svg>
+    </button>
+  </div>
+</header>
+<main id="main">
+<div class="docs">
+  <aside class="docs-side">
+    <details class="docs-menu" open>
+      <summary>Documentation</summary>
+      <nav aria-label="Documentation">
+        <ul>
+          <li><a href="../">Documentation</a></li>
+          <li><a href="../quickstart/">Quickstart</a></li>
+          <li><a href="../inputs/">Inputs: the clip folder and the View fields</a></li>
+          <li><a href="../references/">Reference photos</a></li>
+          <li><a href="../tips/">Tips and failure modes</a></li>
+          <li><a href="../python-api/">Python API</a></li>
+          <li><a href="../cli/">Command line</a></li>
+          <li><a href="../data/">The RobotDLSS-MolmoSpaces dataset</a></li>
+          <li><a href="../rerender/" aria-current="page">Re-render a MuJoCo dataset</a></li>
+          <li><a href="../troubleshooting/">Troubleshooting</a></li>
+        </ul>
+        <p class="docs-side-foot"><a href="../../llms.txt">llms.txt</a> · <a href="../../llms-full.txt">llms-full.txt</a></p>
+      </nav>
+    </details>
+  </aside>
+
+  <article class="docs-main">
+    <div class="docs-tools">
+      <button type="button" class="tool" data-copy-md="../rerender.md">Copy page as Markdown</button>
+      <a class="tool" href="../rerender.md">View as Markdown</a>
+    </div>
+    <h1>Re-render a MuJoCo dataset</h1>
+    <div class="prose">
+<p>After this page you can turn a whole MuJoCo dataset in the MolmoSpaces layout into photorealistic videos with
+RobotDLSS, check the result, and get a new split that training code can read like the original one.</p>
+<p>The workflow lives in the folder <code>rerender/</code> of this repository and runs as <code>python -m rerender &lt;command&gt;</code> from the
+repository root. It is derived from the pipeline we used to re-render a 13,590-episode dataset (2.0 M frames, 5
+cameras, 2 appearance copies) on 64 H100s.</p>
+<h2 id="what-it-does">What it does <a class="header-anchor" href="#what-it-does">#</a></h2>
+<p>Every episode of a MuJoCo dataset stores the full simulation state of every frame and the compiled model it was
+recorded with. That is all RobotDLSS needs besides reference pictures, so nothing has to be simulated again:</p>
+<ol>
+<li><strong>Replay.</strong> For every frame, <code>mj_setState</code> and <code>mj_forward</code> restore the recorded state exactly. MuJoCo then renders,
+for every recorded camera, the planar depth in metres and the segmentation. A small rule table turns body names
+into RobotDLSS instance ids (robot 1, objects 10 and up, background 0). The RGB input is the recorded video itself.</li>
+<li><strong>References.</strong> For each episode and each <em>appearance copy</em>, the first frame of the recorded cameras and a few
+virtual close-ups of the task objects are edited into &quot;photos&quot; by
+<a href="https://huggingface.co/black-forest-labs/FLUX.2-klein-4B">FLUX.2 [klein] 4B</a>. Every copy draws its own look
+(table, walls, floor, lighting, object colours) from a seed, so two copies of one episode look different but each
+copy is consistent. Automatic checks drop edits that moved the layout or disagree in colour. A photo of the real
+robot is added. The result is a normal reference folder (<a href="../references/">references.md</a>).</li>
+<li><strong>Rendering.</strong> All cameras of the episode are rendered together in one streaming call with the long-term memory
+on, at short side 256, with <code>speed=&quot;fast&quot;</code>.</li>
+<li><strong>Writing.</strong> The output is upsampled to the recorded size and written as H.264 with the recorded file names,
+frame counts and frame rate. The other files of the episode folder (h5, records, depth videos) are hard-linked.</li>
+<li><strong>New split.</strong> After the run, <code>python -m rerender split</code> writes split folders in the layout of the source split
+that point at the re-rendered episodes.</li>
+</ol>
+<p>A local launcher runs one worker per GPU. Workers coordinate through files in the output folder, so a run can be
+stopped, resumed after a crash, or spread over several machines that share a filesystem.</p>
+<h2 id="the-dataset-format-it-reads">The dataset format it reads <a class="header-anchor" href="#the-dataset-format-it-reads">#</a></h2>
+<p>A <strong>split folder</strong>:</p>
+<pre><code class="language-text">&lt;split&gt;/split-manifest.json                 metadata; copied into the new split with a &quot;rerender&quot; block added
+&lt;split&gt;/stats.json                          action / state statistics; copied unchanged
+&lt;split&gt;/train/&lt;key&gt; -&gt; &lt;episode folder&gt;     one link per episode
+&lt;split&gt;/train/valid_trajectory_index.json   {&quot;&lt;key&gt;&quot;: {&quot;&lt;key&gt;/trajectories_&lt;batch&gt;.h5&quot;: {&quot;traj_0&quot;: &lt;frames&gt;}}}
+&lt;split&gt;/val/...                             the same for validation episodes
+</code></pre>
+<p>An <strong>episode folder</strong>:</p>
+<div class="table-wrap"><table>
+<thead>
+<tr>
+<th>file</th>
+<th>what is read</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>trajectories_&lt;batch&gt;.h5</code></td>
+<td><code>traj_0/obs/sensor_param/&lt;camera&gt;/{intrinsic_cv, extrinsic_cv, cam2world_gl}</code> per frame, <code>traj_0/obs/sensor_data/&lt;camera&gt;</code> (the video file name), <code>traj_0/obs_scene</code> (task description, <code>policy_dt_ms</code>), <code>traj_0/obs/agent/qpos</code> (frame count), <code>traj_0/obs/extra/robot_base_pose</code></td>
+</tr>
+<tr>
+<td><code>trajectories_&lt;batch&gt;.yield.json</code></td>
+<td>which simulation seed was saved as <code>traj_0</code>, <code>traj_1</code>, ...</td>
+</tr>
+<tr>
+<td><code>episode_..._&lt;camera&gt;_&lt;batch&gt;.mp4</code></td>
+<td>the recorded RGB of every camera, one frame per h5 step</td>
+</tr>
+<tr>
+<td><code>extras/seed_&lt;seed&gt;/states.npz</code></td>
+<td><code>states</code> (T, n): MuJoCo's full integration state per frame, <code>state_spec</code></td>
+</tr>
+<tr>
+<td><code>extras/seed_&lt;seed&gt;/model.mjb.gz</code> or <code>model.mjb</code></td>
+<td>the compiled model of that episode</td>
+</tr>
+<tr>
+<td><code>extras/seed_&lt;seed&gt;/result.json</code></td>
+<td><code>prompt</code>, <code>mujoco_version</code>, distractor categories (optional)</td>
+</tr>
+</tbody>
+</table></div>
+<p>Cameras: every camera that has both a <code>sensor_param</code> entry and a video (or the preset's list). The camera model must be
+a centred pinhole with square pixels (<code>fx = fy</code>, principal point at the image centre); <code>check</code> verifies this. Cameras
+may differ in resolution; each is replayed and written at the size of its recorded video.</p>
+<p>If the links of a split point to a path that is mounted elsewhere on your machine, map the prefix with
+<code>--path-map /old/prefix=/new/prefix</code>.</p>
+<h2 id="install">Install <a class="header-anchor" href="#install">#</a></h2>
+<p>From a clone of this repository, in the environment where <code>robotdlss</code> is installed (<a href="../quickstart/">quickstart.md</a>):</p>
+<pre><code class="language-bash">pip install -e &quot;.[video,rerender]&quot;
+pip install &quot;mujoco==3.17.0&quot;        # exactly the version in the episodes' result.json &quot;mujoco_version&quot;
+</code></pre>
+<ul>
+<li><strong>MuJoCo version.</strong> A binary <code>model.mjb</code> loads only in the MuJoCo version that wrote it. Install that version;
+<code>check</code> reports a mismatch with the <code>pip</code> line to fix it.</li>
+<li><strong>Headless rendering.</strong> The replay renders off-screen with EGL: <code>export MUJOCO_GL=egl</code> on a machine with an NVIDIA
+GPU (the launcher sets it, with <code>MUJOCO_EGL_DEVICE_ID</code> for each worker's GPU). Without a GPU, <code>check</code> also runs
+with Mesa's software EGL (<code>MUJOCO_GL=egl EGL_PLATFORM=surfaceless</code>) or with <code>MUJOCO_GL=osmesa</code>, slowly.</li>
+<li><strong>FLUX.2 [klein] 4B, complete.</strong> The reference edits need the full pipeline, including the text encoder (about 15
+GB in bf16 together), not only the parts the renderer downloads. It is fetched from the Hugging Face Hub on first use, or
+pass a local folder with <code>--editor</code>. Its licence is Apache-2.0.</li>
+<li>The extra <code>rerender</code> installs <code>h5py</code>; <code>video</code> installs PyAV, which writes the mp4 files.</li>
+</ul>
+<h2 id="step-by-step">Step by step <a class="header-anchor" href="#step-by-step">#</a></h2>
+<p>Set two variables for the commands below:</p>
+<pre><code class="language-bash">SPLIT=/data/my-split           # the split folder
+OUT=/data/my-split-rerender    # the output folder (new, on a filesystem every worker can write)
+</code></pre>
+<h3 id="1-check-one-episode-no-gpu-needed">1. Check one episode (no GPU needed) <a class="header-anchor" href="#1-check-one-episode-no-gpu-needed">#</a></h3>
+<pre><code class="language-bash">python -m rerender list  --split $SPLIT
+python -m rerender check --split $SPLIT --out $OUT/_check
+</code></pre>
+<p><code>check</code> replays the first, middle and last frame of an episode (the first one of the split, or <code>--episode &lt;key&gt;</code>)
+and compares them with the recorded video. It prints JSON:</p>
+<ul>
+<li><code>cameras</code>: per camera whether it is static, the axis convention found for its pose field, the focal length;</li>
+<li><code>instances</code>: which bodies became objects, with their ids, roles and names;</li>
+<li><code>nouns</code>: the words used for the object to move and the receptacle in the edit prompts;</li>
+<li><code>alignment</code>: per camera the PSNR and edge recall of the replay against the recorded video. A correct replay gives
+about 30 to 37 dB and an edge recall of 0.97 or more (the replay uses MuJoCo's default lighting, so it is not
+identical to the recording);</li>
+<li><code>problems</code>: anything that will make the run fail or look wrong.</li>
+</ul>
+<p>Open <code>$OUT/_check/check.jpg</code>: per camera the recorded frame, the replayed frame, the instance ids and the depth. The
+robot must be white-grey in the id picture, the objects coloured, the walls and floor black.</p>
+<h3 id="2-look-at-the-references-of-a-few-episodes">2. Look at the references of a few episodes <a class="header-anchor" href="#2-look-at-the-references-of-a-few-episodes">#</a></h3>
+<pre><code class="language-bash">python -m rerender run --split $SPLIT --out $OUT --copies 0,1 --gpus 0 --max-episodes 4 --refs-only
+</code></pre>
+<p><code>--refs-only</code> writes the reference folders to <code>$OUT/_side/copy&lt;k&gt;/&lt;key&gt;/</code> and renders nothing. Look at a few of them:
+three scene frames with the copy's look, three object close-ups, one robot photo. <code>refs.json[&quot;record&quot;]</code> lists the
+look that was drawn and every check result.</p>
+<h3 id="3-smoke-test-a-few-episodes-on-one-gpu">3. Smoke test: a few episodes on one GPU <a class="header-anchor" href="#3-smoke-test-a-few-episodes-on-one-gpu">#</a></h3>
+<pre><code class="language-bash">python -m rerender run --split $SPLIT --out $OUT --copies 0,1 --gpus 0 --max-episodes 4 --refs-from $OUT/_side
+python -m rerender compare --out $OUT --page $OUT/_compare --copies 0,1
+</code></pre>
+<p><code>--refs-from $OUT/_side</code> reuses the references of step 2 (the same four episodes: the episode order is fixed);
+leave it out to make them in the same run. The first
+episode takes a few minutes longer: <code>speed=&quot;fast&quot;</code> compiles its programs once per process. Open
+<code>$OUT/_compare/index.html</code> in a browser: per episode one video with a row per camera and a column per version
+(recorded, copy 0, copy 1), and the references each copy used.</p>
+<h3 id="4-the-full-run">4. The full run <a class="header-anchor" href="#4-the-full-run">#</a></h3>
+<pre><code class="language-bash">python -m rerender run --split $SPLIT --out $OUT --copies 0,1 --gpus all
+</code></pre>
+<ul>
+<li><strong>Progress:</strong> <code>python -m rerender status --out $OUT</code> (finished episodes, frames, failures, speed). Per episode:
+<code>$OUT/_done/&lt;key&gt;.json</code> (timings, references, render info); logs in <code>$OUT/_logs/worker&lt;i&gt;.log</code>.</li>
+<li><strong>Stop:</strong> <code>touch $OUT/_control/STOP</code>. Every worker finishes its current episode and exits. Delete the file to
+continue later with the same command.</li>
+<li><strong>Resume:</strong> run the same command again. Finished episodes are skipped; an episode that was in progress when a
+worker died is claimed again. The launcher also restarts a worker process that crashed (<code>--max-restarts</code>, default
+3).</li>
+<li><strong>Failures:</strong> <code>$OUT/_failed/&lt;key&gt;.json</code> holds the last traceback. An episode is attempted <code>--tries</code> times (default
+2). To retry failures after fixing the cause, delete their files in <code>_failed/</code> and run again, or pass
+<code>--episodes k1,k2</code>.</li>
+</ul>
+<h3 id="5-the-new-split">5. The new split <a class="header-anchor" href="#5-the-new-split">#</a></h3>
+<pre><code class="language-bash">python -m rerender split --out $OUT --split $SPLIT --out-base /data --name my-split-rerender --copies 0,1
+</code></pre>
+<p>This writes <code>/data/my-split-rerender-c0</code>, <code>-c1</code> (one per copy) and <code>-all</code> (both copies; link names end in <code>__c0</code>,
+<code>__c1</code>). Each has <code>train/</code> and <code>val/</code> with one link per finished episode, <code>valid_trajectory_index.json</code>, the source
+<code>stats.json</code> (actions and states are unchanged) and <code>split-manifest.json</code> with a <code>rerender</code> block that lists
+missing episodes. It also decodes the videos of 20 random episodes and compares their frame counts with the h5.</p>
+<h2 id="output-layout">Output layout <a class="header-anchor" href="#output-layout">#</a></h2>
+<pre><code class="language-text">$OUT/copy&lt;k&gt;/&lt;key&gt;/                 re-rendered videos (recorded names, frame counts, frame rate) + linked h5,
+                                    records and videos that were not re-rendered (e.g. depth videos)
+$OUT/_side/copy&lt;k&gt;/&lt;key&gt;/           the reference folder of that copy (refs.json + pictures)
+$OUT/_done/&lt;key&gt;.json               one record per finished episode
+$OUT/_failed/&lt;key&gt;.json             the last error of an episode
+$OUT/_claims/  _logs/  _qa/  _control/STOP
+</code></pre>
+<p><code>--files copy</code> copies instead of hard-linking (hard links need the same filesystem). <code>--link-extras</code> also links
+<code>extras/</code> (states and model), for consumers that need them.</p>
+<h2 id="your-own-dataset-presets-and-instance-ids">Your own dataset: presets and instance ids <a class="header-anchor" href="#your-own-dataset-presets-and-instance-ids">#</a></h2>
+<p>Which cameras are rendered and how bodies become instance ids is set by a preset, a small JSON file. The built-in
+<code>molmospaces</code> preset (<code>rerender/presets/molmospaces.json</code>) covers MolmoSpaces task scenes:</p>
+<pre><code class="language-json">{
+  &quot;name&quot;: &quot;molmospaces&quot;,
+  &quot;cameras&quot;: [&quot;droid_shoulder_light_randomization&quot;, &quot;wrist_camera_zed_mini&quot;, &quot;randomized_zed2_analogue_1&quot;,
+              &quot;randomized_zed2_analogue_2&quot;, &quot;randomized_gopro_analogue_1&quot;],
+  &quot;scene_views&quot;: [&quot;droid_shoulder_light_randomization&quot;, &quot;randomized_gopro_analogue_1&quot;,
+                  &quot;randomized_zed2_analogue_1&quot;, &quot;randomized_zed2_analogue_2&quot;],
+  &quot;ids&quot;: [
+    {&quot;match&quot;: &quot;^robot_0/&quot;, &quot;id&quot;: 1, &quot;role&quot;: &quot;robot&quot;},
+    {&quot;match&quot;: &quot;^target_object/&quot;, &quot;id&quot;: 10, &quot;role&quot;: &quot;pickup&quot;},
+    {&quot;match&quot;: &quot;^support_object/&quot;, &quot;id&quot;: 11, &quot;role&quot;: &quot;receptacle&quot;},
+    {&quot;match&quot;: &quot;^support_object_(\\d+)/&quot;, &quot;id&quot;: 11, &quot;add_group&quot;: 1, &quot;role&quot;: &quot;object&quot;},
+    {&quot;match&quot;: &quot;^workspace_table/&quot;, &quot;id&quot;: 40, &quot;role&quot;: &quot;support&quot;}
+  ],
+  &quot;default_id&quot;: 0,
+  &quot;robot_description&quot;: &quot;The robot is a real white Franka Panda arm with a black Robotiq two-finger gripper.&quot;,
+  &quot;robot_photos&quot;: &quot;robot_photos/franka_robotiq&quot;
+}
+</code></pre>
+<div class="table-wrap"><table>
+<thead>
+<tr>
+<th>key</th>
+<th>meaning</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>cameras</code></td>
+<td>cameras to render, in this order (the first one's pose at frame 0 is the world origin of the model); <code>null</code> = every camera with a video</td>
+</tr>
+<tr>
+<td><code>scene_views</code></td>
+<td>static cameras whose first frame may become a scene reference; <code>null</code> = every static camera</td>
+</tr>
+<tr>
+<td><code>ids</code></td>
+<td>rules matched against each geom's <strong>root body</strong> name; the first match wins. <code>id</code> is the RobotDLSS id; <code>add_group: n</code> adds the number captured by regex group <code>n</code> (numbered bodies). <code>role</code>: <code>robot</code>, <code>pickup</code> (the object the task moves), <code>receptacle</code>, <code>object</code>, <code>support</code> (the surface the objects stand on; its colour is kept equal across the scene references)</td>
+</tr>
+<tr>
+<td><code>default_id</code></td>
+<td>id of every other body: <code>0</code>, modelled background</td>
+</tr>
+<tr>
+<td><code>near_m</code>, <code>far_m</code></td>
+<td>depth clip planes in metres (default 0.005 and 80)</td>
+</tr>
+<tr>
+<td><code>robot_description</code></td>
+<td>one sentence about the robot for the edit prompts</td>
+</tr>
+<tr>
+<td><code>robot_photos</code></td>
+<td>the default robot photo folder (<a href="#references">References</a>), relative to the preset file or to <code>rerender/</code>; leave it out for none</td>
+</tr>
+</tbody>
+</table></div>
+<p>Write your own file and pass it with <code>--preset my_preset.json</code>. Run <code>check</code> until <code>instances</code> lists the right bodies
+and <code>check.jpg</code> shows the robot and objects in the id picture.</p>
+<p>Object names in the prompts come from <code>--categories ids.json</code> (<code>{&quot;&lt;asset uid&gt;&quot;: &quot;&lt;category&gt;&quot;}</code>, the uid being the
+last part of the root body name) when you have such a table, else from the task prompt (&quot;put the apple on the book&quot;:
+the first &quot;the X&quot; is the object to move, the last &quot;the Y&quot; the receptacle).</p>
+<h2 id="references">References <a class="header-anchor" href="#references">#</a></h2>
+<p>Each copy gets seven references of fixed sizes, so that <code>speed=&quot;fast&quot;</code> compiles one program for every episode:</p>
+<div class="table-wrap"><table>
+<thead>
+<tr>
+<th>#</th>
+<th>reference</th>
+<th>how it is made</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>1-3</td>
+<td>scene frames</td>
+<td>the first frame of three static cameras, edited by FLUX.2 [klein]: the first with the full look prompt, the others with the first edit as a second input image (&quot;same room, same materials&quot;). Each carries the simulated id map and is the aligned frame (<code>camera_of</code>) of its camera</td>
+</tr>
+<tr>
+<td>4-6</td>
+<td>object close-ups</td>
+<td>virtual cameras aimed at the object to move, the receptacle and the nearest other object, edited one by one, cut to a square around the object, with its mask and id</td>
+</tr>
+<tr>
+<td>7</td>
+<td>robot</td>
+<td>one of the robot photos, cut to the robot and padded to a square, with its mask and id 1</td>
+</tr>
+</tbody>
+</table></div>
+<p>Checks, recorded in <code>refs.json[&quot;record&quot;]</code>:</p>
+<ul>
+<li><strong>Layout:</strong> the share of the simulated view's edges that are still present in the edit (edge recall, 4 px
+tolerance). A scene frame below 0.45 loses its id map; a close-up below 0.55 is edited again with another seed, then
+dropped.</li>
+<li><strong>Table colour:</strong> the support surface must have the same chroma in all scene frames (median CIELAB a*b*
+distance at most 20). A frame that still disagrees after two re-edits is replaced by the first frame again.</li>
+<li><strong>Object colour:</strong> each close-up must match the same object in the scene frames (chroma at most 20, lightness at
+most 35 apart). A close-up that fails is replaced by a cut of the object from the scene frame where it is largest.</li>
+</ul>
+<p><strong>Robot photos.</strong> The robot reference is a real photo of the robot. The <code>molmospaces</code> preset uses two photos that
+ship with the workflow, <code>rerender/robot_photos/franka_robotiq/</code>: a real Franka Research 3 arm with a Robotiq 2F-85
+gripper, the robot of the MolmoSpaces scenes. Each copy uses one of them, chosen by its seed. If your robot looks
+different, give a folder in the same format with photos of yours:</p>
+<pre><code class="language-text">my_robot_photos/
+  refs.json            {&quot;refs&quot;: [{&quot;file&quot;: &quot;arm_left.jpg&quot;, &quot;kind&quot;: &quot;crop&quot;, &quot;mask&quot;: &quot;arm_left_mask.png&quot;, &quot;iid&quot;: 1},
+                                 {&quot;file&quot;: &quot;arm_top.jpg&quot;, &quot;kind&quot;: &quot;crop&quot;, &quot;mask&quot;: &quot;arm_top_mask.png&quot;, &quot;iid&quot;: 1}]}
+  arm_left.jpg, arm_left_mask.png, ...
+</code></pre>
+<p>and pass <code>--robot-refs my_robot_photos/</code>, or set <code>robot_photos</code> in your preset. Two to four photos of the arm and
+gripper from different sides, in a pose similar to the episodes, with single-channel PNG masks (255 on the robot).
+Photos labelled with an <code>iid_map</code> (robot pixels 1) also work. With <code>--robot-refs none</code>, or a preset without
+<code>robot_photos</code>, the robot reference is a cut of the robot from the edited scene frame where it is largest. That keeps
+every episode renderable, but an edited robot is often wrong in detail; real photos give a more faithful robot.</p>
+<p><strong>Reusing references.</strong> <code>--refs-from &lt;dir&gt;</code> reads <code>&lt;dir&gt;/copy&lt;k&gt;/&lt;key&gt;/refs.json</code> instead of generating, for example
+to re-render with a newer model and the same look, or with references you made yourself.</p>
+<p><strong>Seeds.</strong> All draws are seeded by the episode key and the copy number, so a re-run makes the same references.
+<code>--seed-salt &lt;text&gt;</code> changes every draw at once.</p>
+<h2 id="running-on-a-cluster">Running on a cluster <a class="header-anchor" href="#running-on-a-cluster">#</a></h2>
+<p>All coordination goes through the output folder, so any scheduler works as long as every machine sees the same
+<code>$OUT</code> and the dataset. Two ways:</p>
+<ul>
+<li>
+<p><strong>One launcher per machine.</strong> On machine <code>m</code> of <code>M</code>, each with <code>G</code> GPUs:</p>
+<pre><code class="language-bash">python -m rerender run --split $SPLIT --out $OUT --copies 0,1 --gpus all \
+    --worker-offset $((m * G)) --n-workers $((M * G))
+</code></pre>
+</li>
+<li>
+<p><strong>One worker per GPU</strong>, started by the scheduler (for example one task per GPU), each with its own index <code>w</code>:</p>
+<pre><code class="language-bash">CUDA_VISIBLE_DEVICES=&lt;gpu&gt; MUJOCO_EGL_DEVICE_ID=&lt;gpu&gt; MUJOCO_GL=egl \
+    python -m rerender worker --split $SPLIT --out $OUT --copies 0,1 --worker $w --n-workers $N
+</code></pre>
+</li>
+</ul>
+<p>Worker indices only spread the starting points over the episode list; claims prevent double work. Jobs can be added,
+preempted and restarted at any time: a claim older than <code>--stale-h</code> hours (default 3) is taken over, and a restarted
+worker with the same index frees its own claims at once. If your jobs are preemptible, let the scheduler retry them.</p>
+<h2 id="speed-and-cost">Speed and cost <a class="header-anchor" href="#speed-and-cost">#</a></h2>
+<p>Measured on the 13,590-episode run (H100 80 GB, 5 cameras rendered together at short side 256, upscaled to
+640 x 368, two copies, <code>speed=&quot;fast&quot;</code>):</p>
+<div class="table-wrap"><table>
+<thead>
+<tr>
+<th>what</th>
+<th>number</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>rendering</td>
+<td>45 to 47 ms per camera-frame (median 45.2, 90th percentile 47.4)</td>
+</tr>
+<tr>
+<td>replay (EGL on the same GPU)</td>
+<td>about 4.4 ms per camera-frame and buffer</td>
+</tr>
+<tr>
+<td>references</td>
+<td>2 to 4 s per copy (seven FLUX.2 [klein] edits plus checks)</td>
+</tr>
+<tr>
+<td>whole run</td>
+<td>2.0 M frames x 5 cameras x 2 copies in about 430 GPU-hours, 6.6 hours on 64 H100s</td>
+</tr>
+<tr>
+<td>output</td>
+<td>about 16 GiB of H.264 (crf 23) per copy</td>
+</tr>
+</tbody>
+</table></div>
+<p>The workflow in this repository, run on four episodes of that dataset (128 to 711 frames) on one H100:</p>
+<div class="table-wrap"><table>
+<thead>
+<tr>
+<th>what</th>
+<th>number</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>loading RobotDLSS and the image editor</td>
+<td>about 35 s per worker</td>
+</tr>
+<tr>
+<td>first episode of a worker</td>
+<td>2 to 5 minutes longer (compilation)</td>
+</tr>
+<tr>
+<td>rendering</td>
+<td>47 to 51 ms per camera-frame</td>
+</tr>
+<tr>
+<td>input preparation inside <code>render</code> (normals, packing)</td>
+<td>18 to 28 ms per camera-frame, on the CPU</td>
+</tr>
+<tr>
+<td>references</td>
+<td>2 to 4 s per copy</td>
+</tr>
+<tr>
+<td>peak GPU memory</td>
+<td>45 GiB (RobotDLSS and the image editor in one process)</td>
+</tr>
+</tbody>
+</table></div>
+<p>Rendering and input preparation run one after the other in the worker's main thread; replay, step-0 views and
+video writing run in parallel threads. Episodes are padded to a multiple of 64 frames, and the padding is rendered
+too: a 70-frame episode costs 128 frames. Plan GPU time from the padded frame count: padded frames x cameras x copies
+x about 75 ms (rendering plus preparation), plus a few seconds per episode and copy for references. Use 80 GB GPUs.</p>
+<h2 id="known-issues-and-what-is-handled">Known issues and what is handled <a class="header-anchor" href="#known-issues-and-what-is-handled">#</a></h2>
+<ul>
+<li><strong>Camera field names.</strong> In MolmoSpaces h5 files the field <code>cam2world_gl</code> holds OpenCV axes (+y down, +z forward),
+not OpenGL. The workflow compares it with <code>extrinsic_cv</code> per camera and uses the convention it finds (<code>check</code>
+prints it as <code>pose_field</code>). Without <code>extrinsic_cv</code>, declare it with <code>--pose-convention opencv|opengl</code>.</li>
+<li><strong>Multisampling in segmentation.</strong> GPU EGL renders with 4x MSAA by default, which blends segmentation colours at
+object edges into wrong geom ids. The replay turns multisampling off.</li>
+<li><strong>MuJoCo version.</strong> See <a href="#install">Install</a>.</li>
+<li><strong>Long episodes and GPU memory.</strong> Inputs move to the GPU in chunks of 64 frames and outputs return to the host frame
+by frame, and the renderer's memory is released after every episode; a 711-frame episode with 5 cameras peaked at
+45 GiB like the short ones. If a worker still runs out of memory on very
+long episodes, <code>--recycle-after-frames 448</code> restarts the worker process after any episode of 448 or more padded
+frames.</li>
+<li><strong>First episode of every worker is slow.</strong> <code>speed=&quot;fast&quot;</code> compiles for a few minutes; the fixed seven-reference
+layout keeps it to once per process.</li>
+<li><strong>Edits that change the scene.</strong> The image editor sometimes moves or invents objects. The layout check catches most
+of it; look at a sample of <code>_side/</code> folders, or at the compare page, before training on a new dataset.</li>
+<li><strong>Videos are compressed.</strong> Outputs are H.264 at crf 23 (<code>--crf</code> to change). The recorded RGB is read from the
+compressed recordings too.</li>
+</ul>
+
+    </div>
+    <nav class="docs-pager" aria-label="Previous and next page">
+<a class="prev" href="../data/"><span>Previous</span>The RobotDLSS-MolmoSpaces dataset</a><a class="next" href="../troubleshooting/"><span>Next</span>Troubleshooting</a>    </nav>
+  </article>
+
+  <aside class="docs-toc" aria-label="On this page">
+    <p>On this page</p>
+    <ul>
+      <li><a href="#what-it-does">What it does</a>
+      </li>
+      <li><a href="#the-dataset-format-it-reads">The dataset format it reads</a>
+      </li>
+      <li><a href="#install">Install</a>
+      </li>
+      <li><a href="#step-by-step">Step by step</a>
+        <ul><li><a href="#1-check-one-episode-no-gpu-needed">1. Check one episode (no GPU needed)</a></li><li><a href="#2-look-at-the-references-of-a-few-episodes">2. Look at the references of a few episodes</a></li><li><a href="#3-smoke-test-a-few-episodes-on-one-gpu">3. Smoke test: a few episodes on one GPU</a></li><li><a href="#4-the-full-run">4. The full run</a></li><li><a href="#5-the-new-split">5. The new split</a></li></ul>
+      </li>
+      <li><a href="#output-layout">Output layout</a>
+      </li>
+      <li><a href="#your-own-dataset-presets-and-instance-ids">Your own dataset: presets and instance ids</a>
+      </li>
+      <li><a href="#references">References</a>
+      </li>
+      <li><a href="#running-on-a-cluster">Running on a cluster</a>
+      </li>
+      <li><a href="#speed-and-cost">Speed and cost</a>
+      </li>
+      <li><a href="#known-issues-and-what-is-handled">Known issues and what is handled</a>
+      </li>
+    </ul>
+  </aside>
+</div>
+</main>
+<footer class="foot">
+  <div class="foot-in">
+    <p class="foot-links">
+      <a href="../../docs/">Docs</a>
+      <a href="https://github.com/allenai/RobotDLSS" rel="noopener">Code</a>
+      <a href="https://huggingface.co/allenai/RobotDLSS" rel="noopener">Model</a>
+      <a href="https://huggingface.co/datasets/allenai/RobotDLSS-MolmoSpaces" rel="noopener">Data</a>
+      <a href="../../llms.txt">llms.txt</a>
+    </p>
+    <p>DLSS is a trademark of NVIDIA Corporation. This project is not affiliated with or endorsed by NVIDIA.</p>
+  </div>
+</footer>
+<script src="../../static/js/site.js?v=f3ce6ebd" defer></script>
+<script>
+  /* the docs menu is a <details>: open on wide screens, collapsed on phones */
+  (function () { var d = document.querySelector('.docs-menu'); if (d && window.matchMedia('(max-width: 900px)').matches) d.removeAttribute('open'); })();
+</script>
+</body>
+</html>

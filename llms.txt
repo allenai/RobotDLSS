@@ -1,0 +1,25 @@
+# RobotDLSS
+
+> RobotDLSS renders simulated robot videos into photorealistic, pixel-aligned frames, grounded in a few reference photos of the target scene and objects.
+
+Every documentation page is also served as raw Markdown: add `.md` to its URL (`docs/quickstart/` -> `docs/quickstart.md`). `llms-full.txt` holds all pages in one file. Read quickstart.md first, then inputs.md and references.md; use tips.md when the output looks wrong.
+
+## Docs
+
+- [Quickstart](https://allenai.github.io/RobotDLSS/docs/quickstart.md): After this page you have rendered the bundled example clip and one clip of your own simulated data.
+- [Inputs: the clip folder and the View fields](https://allenai.github.io/RobotDLSS/docs/inputs.md): After this page you can export one simulated episode from your simulator in the format RobotDLSS reads, and verify it.
+- [Reference photos](https://allenai.github.io/RobotDLSS/docs/references.md): After this page you can take, label and list the reference photos of a scene, and check them before rendering.
+- [Tips and failure modes](https://allenai.github.io/RobotDLSS/docs/tips.md): After this page you can diagnose a bad render, choose resolution and speed settings, and set up a batch job.
+- [Python API](https://allenai.github.io/RobotDLSS/docs/python-api.md): After this page you can call every public function of the robotdlss package with the right arguments.
+- [Command line](https://allenai.github.io/RobotDLSS/docs/cli.md): After this page you can validate and render a clip folder from the shell and read every message the tool prints.
+- [The RobotDLSS-MolmoSpaces dataset](https://allenai.github.io/RobotDLSS/docs/data.md): After this page you know what the dataset contains, can download a few houses of it, and know where the full description is.
+- [Re-render a MuJoCo dataset](https://allenai.github.io/RobotDLSS/docs/rerender.md): After this page you can turn a whole MuJoCo dataset in the MolmoSpaces layout into photorealistic videos with RobotDLSS, check the result, and get a new split that training code can read like the original one.
+- [Troubleshooting](https://allenai.github.io/RobotDLSS/docs/troubleshooting.md): After this page you can resolve the common install, GPU, compile, memory and Hub errors.
+- [Documentation overview](https://allenai.github.io/RobotDLSS/docs/index.md): How to render your own simulation data with RobotDLSS: setup, inputs, reference photos, the Python API and the command line, and the released dataset.
+
+## Resources
+
+- [Code](https://github.com/allenai/RobotDLSS): inference code and the `robotdlss` command line tool
+- [Model](https://huggingface.co/allenai/RobotDLSS): the released weights
+- [Data](https://huggingface.co/datasets/allenai/RobotDLSS-MolmoSpaces): the MolmoSpaces episodes re-rendered with RobotDLSS
+- [All docs in one file](https://allenai.github.io/RobotDLSS/llms-full.txt): every page above, concatenated

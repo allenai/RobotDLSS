@@ -1,0 +1,234 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>The RobotDLSS-MolmoSpaces dataset · RobotDLSS docs</title>
+<meta name="description" content="After this page you know what the dataset contains, can download a few houses of it, and know where the full description is.">
+<meta name="color-scheme" content="light dark">
+<link rel="icon" href="../../static/img/favicon.ico?v=804000a5" sizes="48x48">
+<link rel="icon" href="../../static/img/favicon.svg?v=491abe92" type="image/svg+xml">
+<link rel="apple-touch-icon" href="../../static/img/apple-touch-icon.png?v=ebcd37d4">
+<script>try{var t=localStorage.getItem('rd-theme');if(t==='light'||t==='dark')document.documentElement.dataset.theme=t}catch(e){}</script>
+<link rel="stylesheet" href="../../static/css/site.css?v=fc82b238">
+<link rel="alternate" type="text/markdown" href="../data.md" title="This page as Markdown">
+</head>
+<body class="is-docs">
+<a class="skip" href="#main">Skip to content</a>
+<header class="nav">
+  <div class="nav-in">
+    <a class="brand" href="../../" aria-label="RobotDLSS home">
+      <img class="brand-mark" src="../../static/img/logo_mark.svg?v=491abe92" width="26" height="26" alt="">
+      <span>Robot<span class="brand-dlss">DLSS</span></span>
+    </a>
+    <nav aria-label="Main">
+      <a class="nav-opt" href="../../#showcase">Showcase</a>
+      <a class="nav-opt" href="../../#applications">Applications</a>
+      <a href="../../docs/" aria-current="true">Docs</a>
+      <a href="https://github.com/allenai/RobotDLSS" rel="noopener">Code</a>
+    </nav>
+    <button type="button" class="theme" data-theme-toggle aria-label="Switch theme">
+      <svg class="i-sun" viewBox="0 0 24 24" width="18" height="18" aria-hidden="true"><circle cx="12" cy="12" r="4.2" fill="none" stroke="currentColor" stroke-width="1.8"/><path d="M12 2.5v2.5M12 19v2.5M2.5 12H5M19 12h2.5M5.3 5.3l1.8 1.8M16.9 16.9l1.8 1.8M5.3 18.7l1.8-1.8M16.9 7.1l1.8-1.8" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/></svg>
+      <svg class="i-moon" viewBox="0 0 24 24" width="18" height="18" aria-hidden="true"><path d="M20 14.2A8 8 0 0 1 9.8 4a8 8 0 1 0 10.2 10.2z" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"/></svg>
+    </button>
+  </div>
+</header>
+<main id="main">
+<div class="docs">
+  <aside class="docs-side">
+    <details class="docs-menu" open>
+      <summary>Documentation</summary>
+      <nav aria-label="Documentation">
+        <ul>
+          <li><a href="../">Documentation</a></li>
+          <li><a href="../quickstart/">Quickstart</a></li>
+          <li><a href="../inputs/">Inputs: the clip folder and the View fields</a></li>
+          <li><a href="../references/">Reference photos</a></li>
+          <li><a href="../tips/">Tips and failure modes</a></li>
+          <li><a href="../python-api/">Python API</a></li>
+          <li><a href="../cli/">Command line</a></li>
+          <li><a href="../data/" aria-current="page">The RobotDLSS-MolmoSpaces dataset</a></li>
+          <li><a href="../rerender/">Re-render a MuJoCo dataset</a></li>
+          <li><a href="../troubleshooting/">Troubleshooting</a></li>
+        </ul>
+        <p class="docs-side-foot"><a href="../../llms.txt">llms.txt</a> · <a href="../../llms-full.txt">llms-full.txt</a></p>
+      </nav>
+    </details>
+  </aside>
+
+  <article class="docs-main">
+    <div class="docs-tools">
+      <button type="button" class="tool" data-copy-md="../data.md">Copy page as Markdown</button>
+      <a class="tool" href="../data.md">View as Markdown</a>
+    </div>
+    <h1>The RobotDLSS-MolmoSpaces dataset</h1>
+    <div class="prose">
+<p>After this page you know what the dataset contains, can download a few houses of it, and know where the full
+description is.</p>
+<p>Dataset: <a href="https://huggingface.co/datasets/allenai/RobotDLSS-MolmoSpaces"><code>allenai/RobotDLSS-MolmoSpaces</code></a> on the
+Hugging Face Hub. The dataset card there is the complete reference; this page is a summary.</p>
+<h2 id="what-it-is">What it is <a class="header-anchor" href="#what-it-is">#</a></h2>
+<p>The MolmoBot pick-and-place demonstrations (source:
+<a href="https://huggingface.co/datasets/allenai/molmobot-data"><code>allenai/molmobot-data</code></a>, config
+<code>FrankaPickAndPlaceOmniCamConfig</code>), with the camera frames re-rendered from simulation to a realistic appearance by
+RobotDLSS. Actions, states and file names are those of the source data, so it replaces the simulator frames when
+training a MolmoBot policy for a real robot.</p>
+<div class="table-wrap"><table>
+<thead>
+<tr>
+<th>item</th>
+<th>value</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>episodes</td>
+<td>521,555 (516,131 train + 5,424 held-out <code>val</code>) from 91,756 houses</td>
+</tr>
+<tr>
+<td>appearance copies</td>
+<td>2 per episode (<code>appearance_0</code>, <code>appearance_1</code>): same motion, independently drawn look</td>
+</tr>
+<tr>
+<td>cameras</td>
+<td>2 per copy: external <code>randomized_zed2_analogue_1</code> and wrist <code>wrist_camera_zed_mini</code></td>
+</tr>
+<tr>
+<td>video</td>
+<td>H.264, 624 x 352, same file names and frame counts as the source</td>
+</tr>
+<tr>
+<td>trajectories</td>
+<td>the original <code>trajectories_*.h5</code> files, unmodified</td>
+</tr>
+<tr>
+<td>size</td>
+<td>about 1.26 TB</td>
+</tr>
+<tr>
+<td>reference examples</td>
+<td>for a 1 % sample of the episodes: all reference images, masks and the simulator views they were made from</td>
+</tr>
+</tbody>
+</table></div>
+<p>How it was made: each episode was replayed in the MolmoSpaces simulator to obtain depth and instance segmentation
+for both cameras. For each appearance copy, seven reference images were prepared: three views of the scene at the
+first step, edited to the drawn appearance with FLUX.2 [klein] 4B; three object close-ups; one photo of a real
+Franka FR3 with a Robotiq 2F-85 gripper. RobotDLSS then rendered both cameras jointly. The recipe for the references
+is described in <a href="../references/#references-without-real-photos">references.md</a>.</p>
+<h2 id="things-to-know-before-using-it">Things to know before using it <a class="header-anchor" href="#things-to-know-before-using-it">#</a></h2>
+<ul>
+<li><strong>Effective resolution is 448 x 256</strong>, upsampled to 624 x 352.</li>
+<li><strong>Effective frame rate is 7.5 fps.</strong> Files keep the original frame count and 15 fps timing, but only even frames
+were rendered; every odd frame repeats the frame before it.</li>
+<li><strong>Only two of the six sensors are included.</strong> The h5 files still name the videos of the other four sensors; those
+files are not in this dataset. Configure the loader to read only the two cameras above.</li>
+<li><strong>Not every trajectory of an h5 file is released</strong> (about 4 % were dropped by a replay check). Use the episode
+index or the <code>valid_trajectory_index.json</code> that <code>tools/extract.py</code> writes.</li>
+<li><strong><code>val</code> is this dataset's own held-out split</strong>, taken from the source's train split.</li>
+<li>The dataset is meant for policies that run on real cameras. It is not a better training set for evaluation in
+simulation; the dataset card gives the numbers for both.</li>
+</ul>
+<h2 id="structure">Structure <a class="header-anchor" href="#structure">#</a></h2>
+<pre><code class="language-text">trajectories/{train,val}_shards/&lt;NNNNN&gt;.tar     h5 files, stored once
+appearance_0/{train,val}_shards/&lt;NNNNN&gt;.tar     mp4s of copy 0
+appearance_1/{train,val}_shards/&lt;NNNNN&gt;.tar     mp4s of copy 1
+&lt;family&gt;/{train,val}_pkgs-*.parquet             byte offsets of every house package
+refs_sample/shards/&lt;NNNNN&gt;.tar                  reference-image examples (1 %)
+index/episodes/{train,val}-*.parquet            one row per episode
+index/files.parquet, index/shards.parquet       sizes and sha256
+index/summary.json                              totals and quality aggregates
+records/appearance_&lt;c&gt;/&lt;split&gt;-&lt;NNNNN&gt;.parquet  full render record per episode
+tools/download.py  tools/extract.py  tools/verify.py
+</code></pre>
+<p>A shard is a plain tar. Each member is one house, <code>part&lt;k&gt;_house_&lt;i&gt;.tar.zst</code>. The same shard id holds the same
+houses in <code>trajectories/</code>, <code>appearance_0/</code> and <code>appearance_1/</code>. The package tables give byte offsets, so one house
+can be fetched with one HTTP range request.</p>
+<p>The episode index has one row per episode: location, task text, and for each copy the drawn appearance, replay
+fidelity, reference checks and render facts.</p>
+<pre><code class="language-python">from datasets import load_dataset
+
+episodes = load_dataset(&quot;allenai/RobotDLSS-MolmoSpaces&quot;, &quot;episodes&quot;, split=&quot;val&quot;)
+print(episodes[0][&quot;key&quot;], episodes[0][&quot;task&quot;])
+</code></pre>
+<h2 id="download-a-few-houses">Download a few houses <a class="header-anchor" href="#download-a-few-houses">#</a></h2>
+<pre><code class="language-bash">uv pip install huggingface_hub pyarrow zstandard requests
+
+# the tools
+hf download allenai/RobotDLSS-MolmoSpaces --repo-type dataset --include &quot;tools/*&quot; --local-dir rdlss_molmospaces
+cd rdlss_molmospaces
+
+# 20 houses (about 250 MB), fetched with range requests, no shard download
+python tools/extract.py --remote --out data --max-houses 20
+</code></pre>
+<p>Larger parts:</p>
+<pre><code class="language-bash">python tools/download.py --out repo --split val          # see --help: --families, --part, --max-shards
+python tools/extract.py  --repo repo --out data
+python tools/verify.py   --repo repo --data data         # sha256 of every extracted file
+</code></pre>
+<p><code>extract.py</code> restores one tree per appearance copy in the layout the MolmoBot loader reads:</p>
+<pre><code class="language-text">data/appearance_0/part0/train/house_123/trajectories_batch_5_of_20.h5
+data/appearance_0/part0/train/house_123/episode_00000000_randomized_zed2_analogue_1_batch_5_of_20.mp4
+data/appearance_0/part0/train/house_123/episode_00000000_wrist_camera_zed_mini_batch_5_of_20.mp4
+data/appearance_0/part0/train/valid_trajectory_index.json
+data/appearance_1/...                           the second copy, same structure
+</code></pre>
+<h2 id="reference-examples">Reference examples <a class="header-anchor" href="#reference-examples">#</a></h2>
+<p><code>refs_sample/</code> shows the whole chain for 1 % of the episodes: simulator view, edited reference images with id maps
+and masks, <code>refs.json</code>. Use them as worked examples for <a href="../references/">references.md</a>.</p>
+<h2 id="licence">Licence <a class="header-anchor" href="#licence">#</a></h2>
+<p>Open Data Commons Attribution License (ODC-BY) 1.0, the licence of the source data; attribute both datasets. Some
+scenes contain assets under non-commercial licences; the dataset card explains how to filter them. Please also cite
+MolmoBot and MolmoSpaces, the source of the trajectories.</p>
+<p>DLSS is a trademark of NVIDIA Corporation. This project is not affiliated with or endorsed by NVIDIA.</p>
+<h2 id="related-pages">Related pages <a class="header-anchor" href="#related-pages">#</a></h2>
+<ul>
+<li>How the references were generated: <a href="../references/#references-without-real-photos">references.md</a></li>
+<li>Rendering your own data: <a href="../quickstart/">quickstart.md</a></li>
+</ul>
+
+    </div>
+    <nav class="docs-pager" aria-label="Previous and next page">
+<a class="prev" href="../cli/"><span>Previous</span>Command line</a><a class="next" href="../rerender/"><span>Next</span>Re-render a MuJoCo dataset</a>    </nav>
+  </article>
+
+  <aside class="docs-toc" aria-label="On this page">
+    <p>On this page</p>
+    <ul>
+      <li><a href="#what-it-is">What it is</a>
+      </li>
+      <li><a href="#things-to-know-before-using-it">Things to know before using it</a>
+      </li>
+      <li><a href="#structure">Structure</a>
+      </li>
+      <li><a href="#download-a-few-houses">Download a few houses</a>
+      </li>
+      <li><a href="#reference-examples">Reference examples</a>
+      </li>
+      <li><a href="#licence">Licence</a>
+      </li>
+      <li><a href="#related-pages">Related pages</a>
+      </li>
+    </ul>
+  </aside>
+</div>
+</main>
+<footer class="foot">
+  <div class="foot-in">
+    <p class="foot-links">
+      <a href="../../docs/">Docs</a>
+      <a href="https://github.com/allenai/RobotDLSS" rel="noopener">Code</a>
+      <a href="https://huggingface.co/allenai/RobotDLSS" rel="noopener">Model</a>
+      <a href="https://huggingface.co/datasets/allenai/RobotDLSS-MolmoSpaces" rel="noopener">Data</a>
+      <a href="../../llms.txt">llms.txt</a>
+    </p>
+    <p>DLSS is a trademark of NVIDIA Corporation. This project is not affiliated with or endorsed by NVIDIA.</p>
+  </div>
+</footer>
+<script src="../../static/js/site.js?v=f3ce6ebd" defer></script>
+<script>
+  /* the docs menu is a <details>: open on wide screens, collapsed on phones */
+  (function () { var d = document.querySelector('.docs-menu'); if (d && window.matchMedia('(max-width: 900px)').matches) d.removeAttribute('open'); })();
+</script>
+</body>
+</html>

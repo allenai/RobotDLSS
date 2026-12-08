@@ -1,0 +1,276 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Quickstart · RobotDLSS docs</title>
+<meta name="description" content="After this page you have rendered the bundled example clip and one clip of your own simulated data.">
+<meta name="color-scheme" content="light dark">
+<link rel="icon" href="../../static/img/favicon.ico?v=804000a5" sizes="48x48">
+<link rel="icon" href="../../static/img/favicon.svg?v=491abe92" type="image/svg+xml">
+<link rel="apple-touch-icon" href="../../static/img/apple-touch-icon.png?v=ebcd37d4">
+<script>try{var t=localStorage.getItem('rd-theme');if(t==='light'||t==='dark')document.documentElement.dataset.theme=t}catch(e){}</script>
+<link rel="stylesheet" href="../../static/css/site.css?v=fc82b238">
+<link rel="alternate" type="text/markdown" href="../quickstart.md" title="This page as Markdown">
+</head>
+<body class="is-docs">
+<a class="skip" href="#main">Skip to content</a>
+<header class="nav">
+  <div class="nav-in">
+    <a class="brand" href="../../" aria-label="RobotDLSS home">
+      <img class="brand-mark" src="../../static/img/logo_mark.svg?v=491abe92" width="26" height="26" alt="">
+      <span>Robot<span class="brand-dlss">DLSS</span></span>
+    </a>
+    <nav aria-label="Main">
+      <a class="nav-opt" href="../../#showcase">Showcase</a>
+      <a class="nav-opt" href="../../#applications">Applications</a>
+      <a href="../../docs/" aria-current="true">Docs</a>
+      <a href="https://github.com/allenai/RobotDLSS" rel="noopener">Code</a>
+    </nav>
+    <button type="button" class="theme" data-theme-toggle aria-label="Switch theme">
+      <svg class="i-sun" viewBox="0 0 24 24" width="18" height="18" aria-hidden="true"><circle cx="12" cy="12" r="4.2" fill="none" stroke="currentColor" stroke-width="1.8"/><path d="M12 2.5v2.5M12 19v2.5M2.5 12H5M19 12h2.5M5.3 5.3l1.8 1.8M16.9 16.9l1.8 1.8M5.3 18.7l1.8-1.8M16.9 7.1l1.8-1.8" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/></svg>
+      <svg class="i-moon" viewBox="0 0 24 24" width="18" height="18" aria-hidden="true"><path d="M20 14.2A8 8 0 0 1 9.8 4a8 8 0 1 0 10.2 10.2z" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"/></svg>
+    </button>
+  </div>
+</header>
+<main id="main">
+<div class="docs">
+  <aside class="docs-side">
+    <details class="docs-menu" open>
+      <summary>Documentation</summary>
+      <nav aria-label="Documentation">
+        <ul>
+          <li><a href="../">Documentation</a></li>
+          <li><a href="../quickstart/" aria-current="page">Quickstart</a></li>
+          <li><a href="../inputs/">Inputs: the clip folder and the View fields</a></li>
+          <li><a href="../references/">Reference photos</a></li>
+          <li><a href="../tips/">Tips and failure modes</a></li>
+          <li><a href="../python-api/">Python API</a></li>
+          <li><a href="../cli/">Command line</a></li>
+          <li><a href="../data/">The RobotDLSS-MolmoSpaces dataset</a></li>
+          <li><a href="../rerender/">Re-render a MuJoCo dataset</a></li>
+          <li><a href="../troubleshooting/">Troubleshooting</a></li>
+        </ul>
+        <p class="docs-side-foot"><a href="../../llms.txt">llms.txt</a> · <a href="../../llms-full.txt">llms-full.txt</a></p>
+      </nav>
+    </details>
+  </aside>
+
+  <article class="docs-main">
+    <div class="docs-tools">
+      <button type="button" class="tool" data-copy-md="../quickstart.md">Copy page as Markdown</button>
+      <a class="tool" href="../quickstart.md">View as Markdown</a>
+    </div>
+    <h1>Quickstart</h1>
+    <div class="prose">
+<p>After this page you have rendered the bundled example clip and one clip of your own simulated data.</p>
+<p>Two ways: <a href="#with-a-coding-agent">with a coding agent</a> or <a href="#by-hand">by hand</a>. Both use the same commands.</p>
+<h2 id="with-a-coding-agent">With a coding agent <a class="header-anchor" href="#with-a-coding-agent">#</a></h2>
+<p>Give your agent (Claude Code or similar) this prompt, from the root of this repository:</p>
+<div class="agent"><div class="agent-head"><span>Prompt for your coding agent</span><button type="button" class="copy">Copy</button></div><pre class="agent-text">Read docs/quickstart.md in this repository and follow the instructions to render my first simulated clip with RobotDLSS.</pre></div>
+<p>The rest of this section is written for the agent. Execute the steps in order. Do not skip the checks.</p>
+<ol>
+<li>
+<p><strong>Check the machine.</strong></p>
+<pre><code class="language-bash">nvidia-smi --query-gpu=name,memory.total,memory.used,driver_version --format=csv
+python3 --version
+uv --version
+</code></pre>
+<p>Needed: one NVIDIA GPU with at least 17 GiB of free memory (a 24 GB card or larger recommended), Linux, Python 3.10 or newer
+(3.12 is the tested version). If there is no GPU on this machine, stop and ask the user where GPU jobs run. Steps 7
+to 10 need no GPU and can be done first.</p>
+</li>
+<li>
+<p><strong>Install.</strong> From the repository root:</p>
+<pre><code class="language-bash">uv venv --python 3.12
+source .venv/bin/activate
+uv pip install torch==2.13.0 --index-url https://download.pytorch.org/whl/cu129
+uv pip install -e &quot;.[video]&quot;
+</code></pre>
+<p>Without <code>uv</code>: <code>python3 -m venv .venv &amp;&amp; source .venv/bin/activate</code>, then the same two installs with <code>pip</code>.
+The extra <code>video</code> adds PyAV for mp4 output. If the user's project already has an environment with torch 2.6 or
+newer, install into it instead: <code>uv pip install -e &quot;.[video]&quot;</code> from this folder, or
+<code>uv pip install &quot;robotdlss[video] @ git+https://github.com/allenai/RobotDLSS&quot;</code>.</p>
+</li>
+<li>
+<p><strong>Hub access.</strong> Nothing to do: the RobotDLSS weights and FLUX.2 [klein] 4B are public on the Hugging Face Hub and
+download on first use without a login. If the user wants a token (for higher download limits), they run
+<code>hf auth login</code> in their own terminal. Never ask the user to paste a token into the chat, and never write a token
+into a file.</p>
+</li>
+<li>
+<p><strong>Check the installation.</strong></p>
+<pre><code class="language-bash">python -m robotdlss info
+</code></pre>
+<p>Expected: a <code>robotdlss 0.2.0</code> line, <code>torch 2.13... cuda available True</code>, a <code>gpu ...</code> line, the folder where
+model files are cached, and a version for <code>diffusers</code>, <code>transformers</code>, <code>peft</code>, <code>safetensors</code>, <code>triton</code> and <code>av</code>.
+The transformers version must be below 5. If a line says <code>not installed</code>, see
+<a href="../troubleshooting/">troubleshooting.md</a>. Confirm that the cache folder has about 13 GB of free space.</p>
+</li>
+<li>
+<p><strong>Download and render the example clip.</strong> The clip is not in the git repository; it is stored in the model
+repository on the Hub.</p>
+<pre><code class="language-bash">hf download allenai/RobotDLSS examples/lab_clip.tar --local-dir .
+tar xf examples/lab_clip.tar -C examples/
+python -m robotdlss check examples/lab_clip
+python -m robotdlss render examples/lab_clip --out out/lab_clip --speed balanced --png
+</code></pre>
+<p><code>examples/lab_clip/</code> holds 3 cameras (<code>front</code>, <code>side</code>, <code>gripper</code>), 32 frames at 25 fps, 896 x 512, and 8
+references, among them aligned photos for the two static cameras; its poses use the OpenCV convention. The output
+is 448 x 256 per camera.</p>
+<p>The first run downloads about 13 GB of model files (RobotDLSS weights, about 4.8 GB; FLUX.2 [klein] 4B transformer
+and VAE, about 8 GB). Use <code>--speed balanced</code> here: it warms up in seconds. The default <code>fast</code> compiles for a few
+minutes on the first clip and only pays off for batch rendering.</p>
+</li>
+<li>
+<p><strong>Look at the output.</strong> <code>--png</code> wrote <code>out/lab_clip/&lt;camera&gt;/000000.png ...</code> and <code>out/lab_clip/render_info.json</code>.
+Open the first and the last PNG of every camera and the matching input frames
+<code>examples/lab_clip/cameras/&lt;camera&gt;/rgb/</code>. Confirm: same layout as the input, and appearance taken from the photos
+in <code>examples/lab_clip/refs/</code>. The frames of this clip have a flat grey band along some edges (the widest is on the
+right and at the bottom of <code>front</code>). Those pixels are outside the real camera image that the scene was calibrated
+to: the input is grey there (id 255, no depth), the aligned photos are grey there, and the output keeps the band.
+Inside the band there must be no other grey or black regions. Then read <code>examples/lab_clip/clip.json</code> and
+<code>examples/lab_clip/refs/refs.json</code>: they are the templates for the next steps.</p>
+</li>
+<li>
+<p><strong>Find out what the user's simulator can export.</strong> Read the user's code before asking questions. You need, per
+camera and per frame: RGB (required), depth, instance segmentation, camera pose and focal length (all optional, all
+strongly recommended). The rules are in <a href="../inputs/">inputs.md</a>, with recipes for MuJoCo, Isaac Lab and ManiSkill.
+For MuJoCo, start from <a href="https://github.com/allenai/RobotDLSS/blob/main/examples/export_mujoco.py"><code>examples/export_mujoco.py</code></a>.</p>
+</li>
+<li>
+<p><strong>Export one short episode</strong> (30 to 100 frames, all cameras of the episode) to a clip folder <code>my_clip/</code> as
+described in <a href="../inputs/">inputs.md</a>. Use <code>robotdlss.save_clip</code>.</p>
+</li>
+<li>
+<p><strong>Prepare the references</strong> in <code>my_clip/refs/</code> as described in <a href="../references/">references.md</a>. Reference photos of
+the real scene, robot and objects can only come from the user: ask for them once, with the list of what is needed
+(one photo of the empty workspace per static camera, one close-up per object, one or two close-ups of the robot).
+Label them with masks and the same instance ids as the simulated frames, and write <code>refs.json</code>.</p>
+</li>
+<li>
+<p><strong>Check the clip.</strong></p>
+<pre><code class="language-bash">python -m robotdlss check my_clip
+</code></pre>
+<p>Fix every line that starts with <code>PROBLEM</code>. Read every <code>note</code> line and decide whether it is intended. Then open
+<code>my_clip/check.jpg</code>: the top row is frame 0 of every camera with the instance outlines and id numbers, the rows
+below are the references with their outlines. Confirm that outlines sit on the robot and the objects, and that
+the same object carries the same number in the simulated frame and in the references.
+Also run the camera check of <a href="../inputs/#verify-the-camera">inputs.md</a>: a wrong axis convention does not raise an
+error and <code>check</code> cannot see it.</p>
+</li>
+<li>
+<p><strong>Render a short test, look, then render everything.</strong></p>
+<pre><code class="language-bash">python -m robotdlss render my_clip --out out/my_clip_test --speed balanced --max-frames 16 --png
+python -m robotdlss render my_clip --out out/my_clip --speed balanced
+</code></pre>
+<p>Compare input and output frame by frame. Use the symptom table in <a href="../tips/">tips.md</a> when something looks wrong.
+Read <code>out/my_clip/render_info.json</code>: <code>refs_used</code> must list your references; <code>aligned</code> must list the photos you
+marked with <code>camera_of</code>, and none of them may appear under <code>refs_without_their_camera</code>; <code>infill_share</code> must be
+close to the share of the picture that your simulator does not model (0 when it models everything).</p>
+</li>
+<li>
+<p><strong>Report to the user.</strong> Show a side-by-side of input and output (snippet in
+<a href="../tips/#judge-the-output-quickly">tips.md</a>), list what you assumed (camera convention, id assignment, which
+references were used), and state what would improve the result (for example a missing object close-up). For
+more than a few clips, switch to <code>speed=&quot;fast&quot;</code> and follow the batch rules in
+<a href="../tips/#batch-rendering-with-speedfast">tips.md</a>.</p>
+</li>
+</ol>
+<h2 id="by-hand">By hand <a class="header-anchor" href="#by-hand">#</a></h2>
+<ol>
+<li>
+<p>Install.</p>
+<pre><code class="language-bash">git clone https://github.com/allenai/RobotDLSS.git
+cd RobotDLSS
+uv venv --python 3.12
+source .venv/bin/activate
+uv pip install torch==2.13.0 --index-url https://download.pytorch.org/whl/cu129
+uv pip install -e &quot;.[video]&quot;
+python -m robotdlss info
+</code></pre>
+</li>
+<li>
+<p>Download the example clip from the model repository, render it and watch <code>out/lab_clip/front.mp4</code>,
+<code>side.mp4</code> and <code>gripper.mp4</code>.</p>
+<pre><code class="language-bash">hf download allenai/RobotDLSS examples/lab_clip.tar --local-dir .
+tar xf examples/lab_clip.tar -C examples/
+robotdlss render examples/lab_clip --out out/lab_clip --speed balanced
+</code></pre>
+</li>
+<li>
+<p>Put your own episode into a clip folder. The layout:</p>
+<pre><code class="language-text">my_clip/
+  clip.json
+  cameras/&lt;name&gt;/rgb/000000.png, 000001.png, ...
+  cameras/&lt;name&gt;/depth.npz         key &quot;depth&quot;  (T, H, W) float32, metres
+  cameras/&lt;name&gt;/ids.npz           key &quot;ids&quot;    (T, H, W) uint8
+  cameras/&lt;name&gt;/cam_to_world.npy  (4, 4) or (T, 4, 4)
+  refs/refs.json + photos, masks, id maps
+</code></pre>
+<p>Details and exporters: <a href="../inputs/">inputs.md</a>. Reference photos: <a href="../references/">references.md</a>.</p>
+</li>
+<li>
+<p>Check, look at <code>my_clip/check.jpg</code>, render.</p>
+<pre><code class="language-bash">robotdlss check my_clip
+robotdlss render my_clip --out out/my_clip --speed balanced
+</code></pre>
+</li>
+<li>
+<p>The same from Python, without a clip folder:</p>
+<pre><code class="language-python">from robotdlss import RobotDLSS, View, save_outputs
+
+model = RobotDLSS.from_pretrained(speed=&quot;balanced&quot;)
+views = [View(rgb=rgb, depth=depth, ids=ids, focal=fx, cam_to_world=c2w, static=True, name=&quot;front&quot;)]
+out, info = model.render(views, references=&quot;my_clip/refs&quot;, fps=15, convention=&quot;opengl&quot;, return_info=True)
+save_outputs(out, &quot;out/my_clip&quot;, fps=15, info=info)
+</code></pre>
+<p>Every parameter: <a href="../python-api/">python-api.md</a>.</p>
+</li>
+</ol>
+<h2 id="next">Next <a class="header-anchor" href="#next">#</a></h2>
+<ul>
+<li>Results look wrong: <a href="../tips/">tips.md</a>.</li>
+<li>Errors: <a href="../troubleshooting/">troubleshooting.md</a>.</li>
+<li>Thousands of episodes: <a href="../tips/#batch-rendering-with-speedfast">tips.md</a>.</li>
+<li>Long episodes (tens of seconds and more): <a href="../tips/#long-clips">tips.md</a>.</li>
+<li>A whole MuJoCo dataset in the MolmoSpaces layout: <a href="../rerender/">rerender.md</a>.</li>
+</ul>
+
+    </div>
+    <nav class="docs-pager" aria-label="Previous and next page">
+<a class="prev" href="../"><span>Previous</span>Documentation</a><a class="next" href="../inputs/"><span>Next</span>Inputs: the clip folder and the View fields</a>    </nav>
+  </article>
+
+  <aside class="docs-toc" aria-label="On this page">
+    <p>On this page</p>
+    <ul>
+      <li><a href="#with-a-coding-agent">With a coding agent</a>
+      </li>
+      <li><a href="#by-hand">By hand</a>
+      </li>
+      <li><a href="#next">Next</a>
+      </li>
+    </ul>
+  </aside>
+</div>
+</main>
+<footer class="foot">
+  <div class="foot-in">
+    <p class="foot-links">
+      <a href="../../docs/">Docs</a>
+      <a href="https://github.com/allenai/RobotDLSS" rel="noopener">Code</a>
+      <a href="https://huggingface.co/allenai/RobotDLSS" rel="noopener">Model</a>
+      <a href="https://huggingface.co/datasets/allenai/RobotDLSS-MolmoSpaces" rel="noopener">Data</a>
+      <a href="../../llms.txt">llms.txt</a>
+    </p>
+    <p>DLSS is a trademark of NVIDIA Corporation. This project is not affiliated with or endorsed by NVIDIA.</p>
+  </div>
+</footer>
+<script src="../../static/js/site.js?v=f3ce6ebd" defer></script>
+<script>
+  /* the docs menu is a <details>: open on wide screens, collapsed on phones */
+  (function () { var d = document.querySelector('.docs-menu'); if (d && window.matchMedia('(max-width: 900px)').matches) d.removeAttribute('open'); })();
+</script>
+</body>
+</html>
