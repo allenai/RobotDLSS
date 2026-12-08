@@ -1,8 +1,12 @@
-<p align="center">
-  <a href="https://allenai.org"><img src="docs/assets/ai2_logo.svg" alt="Ai2 (Allen Institute for AI)" height="44"></a>
+<p>
+  <a href="https://allenai.org"><img align="right" src="docs/assets/ai2_logo_header.svg" alt="Ai2 (Allen Institute for AI)" height="112"></a>
+  <picture>
+    <source media="(prefers-color-scheme: dark)" srcset="docs/assets/robotdlss_logo_dark.svg">
+    <img src="docs/assets/robotdlss_logo_light.svg" alt="RobotDLSS" height="112">
+  </picture>
 </p>
 
-# RobotDLSS: Sim-to-Real Rendering from Reference Images
+# Sim-to-Real Rendering from Reference Images
 
 RobotDLSS turns a simulated robot video into photorealistic frames that are pixel-aligned with the simulation.
 Inputs: the simulator's RGB (plus optional depth, instance ids and camera poses) and 1 to 8 reference photos of the
