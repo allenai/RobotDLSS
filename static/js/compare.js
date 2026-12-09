@@ -11,7 +11,9 @@
  *             seconds without loading anything; a chip under the video selects one.
  *   segments  the cuts of a reel (hero): the caption follows them.
  *   wipe      the split line sweeps from the left panel to the right one at the start of every segment / state,
- *             until the reader takes the line.
+ *             until the reader takes the line.  (Not used on the page: split lines start in the middle.)
+ *   hint      once, about 2 s after the viewer first plays, the split line swings out to both sides and comes back
+ *             to the middle: it shows that the line can be dragged and that both sides stay pixel-aligned.
  *
  * Controls (play / pause, scrubber, reference photos) lie over the bottom of the picture and show on hover, on
  * keyboard focus and while the video is paused.
@@ -25,6 +27,7 @@
   const reduceMotion = window.matchMedia('(prefers-reduced-motion: reduce)');
   const HAS_RVFC = 'requestVideoFrameCallback' in HTMLVideoElement.prototype;
   const MAX_LOADED = 4;                                             // videos that keep their data while off screen
+  const HINT_WAIT = 2.0, HINT_LEN = 2.4;                           // the hint swing of the split line, in seconds
   const maxPlaying = () => (window.innerWidth < 760 ? 1 : 2);       // videos decoding at the same time
   const viewers = [];
 
@@ -78,6 +81,9 @@
       this.tabs = Array.from(root.querySelectorAll('.rd-tab'));
       this.split = typeof this.data.split === 'number' ? this.data.split : 0.5;
       this.autoWipe = !!this.data.wipe && !reduceMotion.matches;
+      this.hint = !!this.data.hint && !reduceMotion.matches;   // one swing of the split line, see hintTick()
+      this.hintT = 0;                                          // seconds of playback since the viewer first played
+      this.hintLast = null;
       this.cycle = Number(this.data.cycle) || 0;       // seconds per state; 0 = states change only by hand
       this.autoState = this.cycle > 0;
       this.si = 0;
@@ -448,6 +454,7 @@
         }
         phase = [t % this.cycle, this.cycle];
       }
+      if (this.hint) this.hintTick();
       if (this.autoWipe && phase) {
         const hold = Math.min(0.9, phase[1] * 0.22), sweep = Math.min(1.1, phase[1] * 0.3);
         const s = 1 - ease((phase[0] - hold) / sweep);
@@ -461,6 +468,30 @@
       if (txt !== this.timeTxt) { this.timeTxt = txt; this.timeEl.textContent = txt; }
       const tab = this.tabs[this.vi];
       if (tab) tab.style.setProperty('--rd-p', f.toFixed(4));
+    }
+
+    /* The hint: hold the middle for HINT_WAIT s of playback, then 0.5 -> 0.2 -> 0.8 -> 0.5 in HINT_LEN s, smooth at
+       both ends; then never again.  Only playback time counts (a paused or off-screen viewer waits), and the reader
+       taking the line ends it. */
+    hintTick() {
+      const now = performance.now();
+      if (this.hintLast !== null && this.video && !this.video.paused) this.hintT += Math.min(0.1, (now - this.hintLast) / 1000);
+      this.hintLast = now;
+      const p = (this.hintT - HINT_WAIT) / HINT_LEN;
+      if (p <= 0) return;
+      let s = 0.5;
+      if (p < 1) {
+        s = 0.5 - 0.3 * Math.sin(2 * Math.PI * ease(p));
+        if (!this.hintRaf) {                    // the clip has 25 fps: redraw the swing at the display rate
+          const step = () => {
+            if (!this.hint || !this.video || this.video.paused) { this.hintRaf = 0; return; }
+            this.draw();
+            this.hintRaf = requestAnimationFrame(step);
+          };
+          this.hintRaf = requestAnimationFrame(step);
+        }
+      } else this.hint = false;
+      if (Math.abs(s - this.split) > 0.0005) { this.split = s; this.applySplit(); }
     }
 
     draw() {
@@ -484,7 +515,7 @@
     }
 
     setSplit(s, byHand) {
-      if (byHand) this.autoWipe = false;
+      if (byHand) { this.autoWipe = false; this.hint = false; }
       this.split = Math.min(1, Math.max(0, s));
       this.applySplit();
       this.draw();
