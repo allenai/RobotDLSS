@@ -38,6 +38,13 @@ Clone this repository, open it in your coding agent (Claude Code or similar) and
 Read docs/quickstart.md in this repository and follow the instructions to render my first simulated clip with RobotDLSS.
 ```
 
+For a new real workspace, take a few photos with a phone and the robot's cameras, and paste:
+
+```text
+Read docs/new-scene.md. The photos of my new workspace are in <folder>. Set up the references for my simulated clip
+<clip folder> and render it with RobotDLSS.
+```
+
 The docs are plain Markdown, one task per page, with an index in [docs/llms.txt](docs/llms.txt).
 A Claude Code skill is in [skills/robotdlss/SKILL.md](skills/robotdlss/SKILL.md); copy the folder to
 `.claude/skills/robotdlss/` in your own project to make it available there.
@@ -139,6 +146,7 @@ machines. See [docs/rerender.md](docs/rerender.md).
 | [docs/quickstart.md](docs/quickstart.md) | first render, with a coding agent or by hand |
 | [docs/inputs.md](docs/inputs.md) | the clip folder, the `View` fields, export recipes for MuJoCo, Isaac Lab, ManiSkill |
 | [docs/references.md](docs/references.md) | taking, labelling and listing reference photos (`refs.json`) |
+| [docs/new-scene.md](docs/new-scene.md) | a new real workspace from a few phone and robot-camera photos; optional masks and camera calibration |
 | [docs/tips.md](docs/tips.md) | failure modes ordered by impact, throughput rules, long clips and the long-term memory, limits of the model |
 | [docs/python-api.md](docs/python-api.md) | every public function and parameter |
 | [docs/cli.md](docs/cli.md) | `robotdlss render`, `check`, `info` |
@@ -205,6 +213,7 @@ Training code is not released.
 | `docs/` | the documentation, plain Markdown, with `llms.txt` |
 | `examples/` | example scripts; the example clip is unpacked here |
 | `skills/` | a Claude Code skill |
+| `CLAUDE.md` | where a coding agent starts in this repository |
 | `tests/` | tests |
 
 Use the public API only. Names inside `robotdlss/_core/` may change without notice.

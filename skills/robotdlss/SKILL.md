@@ -1,6 +1,6 @@
 ---
 name: robotdlss
-description: Render simulated robot videos into photorealistic, pixel-aligned frames with RobotDLSS using reference photos. Use when the user wants to render, re-render or translate simulator data (MuJoCo, Isaac Sim / Isaac Lab, ManiSkill / SAPIEN, robosuite, MolmoSpaces) to a realistic look, close the visual sim-to-real gap for policy training or evaluation, prepare RobotDLSS inputs (clip folder, depth, instance ids, camera poses, refs.json, reference photos), render long episodes with the long-term memory, re-render a whole MuJoCo dataset (MolmoSpaces layout: h5 + states.npz + model.mjb per episode) into photorealistic videos and a new split, or debug a RobotDLSS render that looks wrong. Also use when the user mentions RobotDLSS, the `robotdlss` package or command, or the RobotDLSS-MolmoSpaces dataset.
+description: Render simulated robot videos into photorealistic, pixel-aligned frames with RobotDLSS using reference photos. Use when the user wants to render, re-render or translate simulator data (MuJoCo, Isaac Sim / Isaac Lab, ManiSkill / SAPIEN, robosuite, MolmoSpaces) to a realistic look, close the visual sim-to-real gap for policy training or evaluation, prepare RobotDLSS inputs (clip folder, depth, instance ids, camera poses, refs.json, reference photos), render long episodes with the long-term memory, re-render a whole MuJoCo dataset (MolmoSpaces layout: h5 + states.npz + model.mjb per episode) into photorealistic videos and a new split, set up a new real workspace or deployment scene from phone or robot-camera photos (reference photos, masks, camera calibration), or debug a RobotDLSS render that looks wrong. Also use when the user mentions RobotDLSS, the `robotdlss` package or command, or the RobotDLSS-MolmoSpaces dataset.
 ---
 
 # RobotDLSS
@@ -77,6 +77,19 @@ generate references from the first simulated frame with an image-editing model (
 - `camera_of` marks a photo pixel-aligned with a static clip camera. It is the most valuable reference. It must not
   be a frame of the clip and should show the empty workspace.
 - References must agree with each other (lighting, table colour, scene state).
+
+**New real workspace** (the user photographs a new deployment scene with a phone and the robot's cameras): follow
+`docs/new-scene.md`. In short:
+
+- A few photos are enough to start: the empty workspace (from a robot camera if possible), the robot, the most
+  important object. 4 to 8 for renders you keep; more viewpoints help but cost labelling and render time.
+- Re-save phone photos upright (EXIF orientation) before labelling.
+- Labels are optional. If you make them (promptable segmentation such as SAM 2, one box per instance), use the ids of
+  the simulated segmentation, show the user the overlays, and leave unclear instances unlabelled: a wrong id is worse
+  than none.
+- Camera calibration is optional, and one camera is enough. It places the simulated camera; the photo from that
+  calibrated static camera then becomes its aligned frame (`camera_of`) after the outline check passes. Photos of
+  uncalibrated cameras are `overview`. Never put `K` or `c2w` into `refs.json`.
 
 ### 4. Check
 

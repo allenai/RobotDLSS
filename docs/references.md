@@ -6,6 +6,9 @@ The references decide what the output looks like. The simulated frames give layo
 appearance. The model copies what the references show, so a missing or mislabelled reference is the most common
 cause of a bad render.
 
+Setting up a new real workspace from a phone and the robot's cameras: [new-scene.md](new-scene.md) is the short path,
+with optional masks and camera calibration.
+
 ## What to provide
 
 1 to 8 references are used, in the order of `refs.json`. Entries after the eighth are ignored. Order them by
