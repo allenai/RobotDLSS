@@ -51,7 +51,7 @@ The rest of this section is written for the agent. Execute the steps in order. D
    python -m robotdlss info
    ```
 
-   Expected: a `robotdlss 0.2.0` line, `torch 2.13... cuda available True`, a `gpu ...` line, the folder where
+   Expected: a `robotdlss 0.2.1` line, `torch 2.13... cuda available True`, a `gpu ...` line, the folder where
    model files are cached, and a version for `diffusers`, `transformers`, `peft`, `safetensors`, `triton` and `av`.
    The transformers version must be below 5. If a line says `not installed`, see
    [troubleshooting.md](https://allenai.github.io/RobotDLSS/docs/troubleshooting.md). Confirm that the cache folder has about 13 GB of free space.
@@ -318,7 +318,8 @@ block and `t` the last column, in metres. The axis convention is declared once p
 | `"opencv"` (default) | +x right, +y down, +z forward (into the scene) | OpenCV, ROS optical frames, COLMAP |
 | `"opengl"` | +x right, +y up, the camera looks along -z | MuJoCo `cam_xpos` / `cam_xmat`, OpenGL, Blender, USD |
 
-The package converts internally. The world frame is arbitrary: only the relative poses between the cameras, and over
+The package converts internally. The same convention applies to the `c2w` of reference photos with a measured camera
+([references.md](https://allenai.github.io/RobotDLSS/docs/references.md#photos-with-a-known-camera-k-c2w)). The world frame is arbitrary: only the relative poses between the cameras, and over
 time, matter. Consequences:
 
 - Several cameras: all poses must be in the same world frame.
@@ -608,6 +609,9 @@ The references decide what the output looks like. The simulated frames give layo
 appearance. The model copies what the references show, so a missing or mislabelled reference is the most common
 cause of a bad render.
 
+Setting up a new real workspace from a phone and the robot's cameras: [new-scene.md](https://allenai.github.io/RobotDLSS/docs/new-scene.md) is the short path,
+with optional masks and camera calibration.
+
 ## What to provide
 
 1 to 8 references are used, in the order of `refs.json`. Entries after the eighth are ignored. Order them by
@@ -701,9 +705,10 @@ One file, `refs/refs.json`, next to the photos. All paths are relative to the `r
 | `iid` | int | for `crop`, `isolated` | the id of that instance |
 | `iid_map` | str | recommended for `frame`, `overview` | uint8 PNG id map |
 | `camera_of` | str | optional, `frame` only | name of a static clip camera whose viewpoint the photo shares |
+| `K` | 3 x 3 list | optional, with `c2w` | intrinsics of the photo, in its pixels ([photos with a known camera](#photos-with-a-known-camera-k-c2w)) |
+| `c2w` | 4 x 4 list | optional, with `K` | camera-to-world pose of the photo, in the clip's world frame and axis convention |
 
-Other keys, such as `source` or `licence`, are allowed and are a good place for provenance. Do not add keys named `K`
-or `c2w`: per-reference camera parameters are not a supported input.
+Other keys, such as `source` or `licence`, are allowed and are a good place for provenance.
 
 Overview photos are treated as one group that shows the scene. Photos with the same `iid` are treated as views of
 one object.
@@ -741,6 +746,62 @@ After rendering, `render_info.json` lists the aligned frames that were used unde
 the current call is not an error: it is used as a plain scene overview and listed under
 `refs_without_their_camera` in `render_info.json` (`robotdlss check` prints a note). Keep one `refs/` folder per
 scene with the aligned photos of all static cameras, and render all cameras, or only some, with it.
+
+## Photos with a known camera (`K`, `c2w`)
+
+A photo whose intrinsics and pose are known in the clip's world can carry them: `K` and `c2w` in its `refs.json`
+entry. The photo then has a measured camera, and the model relates it to the clip's cameras by their ray geometry,
+not only by content and ids.
+
+Use it for a photo from a calibrated camera that is not a static camera of the clip:
+
+- the wrist camera, with its pose at the moment of the photo from the robot's forward kinematics and the hand-eye
+  calibration;
+- a calibrated camera that is not rendered in this clip;
+- a phone photo registered to the robot's frame, for example with a marker board.
+
+For a static camera of the clip, the aligned frame (`camera_of`) is stronger. An entry whose `camera_of` makes it an
+aligned frame ignores `K` and `c2w`.
+
+| key | format |
+|---|---|
+| `K` | 3 x 3, `[[fx, s, cx], [0, fy, cy], [0, 0, 1]]`, in pixels of the photo file as it is stored (upright; scale `K` with the photo when you resize it), with OpenCV's pixel convention: the centre of the top-left pixel is (0, 0), as `cv2.calibrateCamera` gives it. Any principal point and any aspect ratio |
+| `c2w` | 4 x 4 camera-to-world matrix in metres, in the world frame of the clip's `cam_to_world` and in the clip's axis `convention`: the same rules as `cam_to_world` ([inputs.md](https://allenai.github.io/RobotDLSS/docs/inputs.md#cameras)) |
+
+Rules:
+
+- Give both keys or neither. They work with every `kind`.
+- At least one camera of the clip has `cam_to_world`: the photo's pose is given in that world.
+- The photo is a pinhole image: undistort it first.
+- A wrong pose is worse than none. When you are not sure of the calibration, leave `K` and `c2w` out; the photo is
+  then matched by content and ids. We have not measured the gain on real photos; the aligned frame stays the largest
+  single gain.
+
+Example: a wrist-camera photo, in a clip that declares `"opencv"`.
+
+```json
+{"file": "wrist_empty.png", "kind": "overview", "iid_map": "wrist_empty_iid.png",
+ "K": [[386.2, 0.0, 321.4], [0.0, 386.2, 238.9], [0.0, 0.0, 1.0]],
+ "c2w": [[0.0, -0.7071, 0.7071, 0.42], [-1.0, 0.0, 0.0, 0.0], [0.0, -0.7071, -0.7071, 0.61], [0.0, 0.0, 0.0, 1.0]]}
+```
+
+Verify `K` and `c2w` before rendering: project a world point whose position you know (the robot base, a marker) into
+the photo.
+
+```python
+import numpy as np
+
+K, c2w = np.array(entry["K"]), np.array(entry["c2w"])
+x, y, z = (np.linalg.inv(c2w) @ np.append(p_world, 1.0))[:3]
+if convention == "opengl":
+    y, z = -y, -z
+u, v = K[0, 0] * x / z + K[0, 1] * y / z + K[0, 2], K[1, 1] * y / z + K[1, 2]
+```
+
+Pass: `z > 0`, and `(u, v)` is on that point in the photo. `robotdlss check` validates both keys, prints
+`measured camera` for each such photo, and notes a principal point far from the photo's centre (`K` for another
+resolution) and a photo camera that faces away from the scene (the other axis convention). After rendering,
+`render_info.json` lists these photos under `measured`.
 
 ## References without real photos
 
@@ -794,12 +855,219 @@ References must not contradict each other. The model cannot resolve a conflict; 
       photo.
 - [ ] The robot has a reference with robot pixels labelled 1.
 - [ ] Every static camera has an aligned frame with `camera_of`, or you decided to do without.
+- [ ] `K` / `c2w` only from a calibration that passes the projection test, in the clip's convention.
 - [ ] Any background the simulator does not model is visible in a reference.
 - [ ] Ids in the references equal the ids in the simulated frames.
 - [ ] Masks and id maps are single-channel PNGs of the photo's size.
 - [ ] Photos agree on lighting, table colour and scene state.
 - [ ] `robotdlss check my_clip` prints `OK`, and `my_clip/check.jpg` shows the outlines on the right things
       ([cli.md](https://allenai.github.io/RobotDLSS/docs/cli.md#robotdlss-check)).
+
+---
+
+# A new real scene
+
+After this page you can set up RobotDLSS for a new real workspace from a few photos taken with a phone and with the
+robot's own cameras, with or without masks and camera calibration.
+
+This is the usual path before a deployment in a new place: you have a simulation of the task, and you want its frames
+to look like the real workspace. A few photos are enough for a first render. Masks, camera calibration and more
+viewpoints are optional: each one improves the result, none is required.
+
+To hand the whole setup to a coding agent, give it the photos and this prompt, from the root of this repository:
+
+```text
+Read docs/new-scene.md. The photos of my new workspace are in <folder>. Set up the references for my simulated clip
+<clip folder> and render it with RobotDLSS.
+```
+
+The rest of this page is written for the user and the agent alike. [references.md](https://allenai.github.io/RobotDLSS/docs/references.md) has the full rules
+for reference photos; this page is the short path for a new real scene.
+
+## Overview
+
+| step | needed | what it gives | who |
+|---|---|---|---|
+| [1. Take photos](#1-take-photos) | yes, at least one | the appearance that the output copies | the user: phone and robot cameras |
+| [2. Label the photos](#2-label-the-photos-optional) | optional, recommended | each object and the robot take the look of the right thing | the agent, with a segmentation model; the user confirms |
+| [3. Calibrate a camera](#3-calibrate-a-camera-optional) | optional | the photo of that camera becomes its aligned frame, the largest single gain; other calibrated photos get a measured camera | the user calibrates; the agent sets up the simulated camera and checks the alignment |
+| [4. Check and render](#4-write-refsjson-check-and-render) | yes | the render | the agent |
+
+## 1. Take photos
+
+Two sources, both useful:
+
+- **The robot's cameras.** They show the workspace exactly as the policy sees it. Save one image of the empty
+  workspace from each static camera, through the robot's own camera driver, at the camera's native resolution.
+  These images can become aligned frames ([step 3](#3-calibrate-a-camera-optional)).
+- **A phone.** Wide views from other viewpoints, and close-ups of the objects and of the robot. Use the main lens
+  (1x), not the ultra-wide one: strong lens distortion hurts.
+
+What to photograph, most valuable first:
+
+1. The empty workspace from each static robot camera: task objects removed, robot parked or out of view.
+2. One close-up per task object, from roughly the direction the cameras look at it. The object fills most of the
+   picture.
+3. One or two close-ups of the real arm and gripper. Without them the robot keeps a simulated look.
+4. One or two wide phone photos from other viewpoints, to show the table, walls and floor that the robot cameras do
+   not cover.
+
+Rules for every photo:
+
+- Use the lighting you want in the output, and the same lighting for all photos.
+- Scene photos show the empty workspace. A photo that shows an object where the clip does not have it invites the
+  model to paint it there.
+- No photo is a frame of the clip that you render.
+- Any resolution; PNG or JPEG.
+
+**Phone photos: store them upright.** Phones often save a rotation flag (EXIF orientation) instead of rotating the
+pixels. RobotDLSS reads photos with OpenCV, which applies the flag; other tools, including some segmentation code, do
+not, and their masks then do not fit the photo. Re-save every phone photo upright before labelling, so that every tool
+sees the same pixels:
+
+```python
+from pathlib import Path
+from PIL import Image, ImageOps
+
+for p in Path("my_clip/refs").glob("*.jp*g"):
+    ImageOps.exif_transpose(Image.open(p)).convert("RGB").save(p, quality=95)
+```
+
+### How many photos
+
+More viewpoints help, but they are not required. Every photo costs labelling time, and every reference adds work to
+each render call. At most 8 references are used; the model was trained with 4 to 8 per clip.
+
+| set | photos | use it for |
+|---|---|---|
+| minimal | 1 to 3: one workspace view (from a robot camera if you can), the robot, the most important object | a first test, quick iterations |
+| recommended | 4 to 8: the workspace from each static camera, one close-up per object, the robot, one wide view | the renders you keep |
+
+Cover before you repeat. A photo of something that no reference shows yet (an object, a side of the table that a
+camera sees) adds more than a second photo of something that is already covered.
+
+## 2. Label the photos (optional)
+
+Labels tell the model which pixels of a photo belong to which simulated thing. **The labels use the ids of the
+simulated segmentation**: the mug that is `10` in the simulated `ids` is `10` in every mask and id map. The id rules
+are in [inputs.md](https://allenai.github.io/RobotDLSS/docs/inputs.md#instance-ids): `0` modelled background, `1` robot, `10..254` objects, `255` unknown.
+
+Unlabelled photos still help: a whole-scene photo without an id map counts as unknown (`255`) and is matched by
+content only. Labels matter most for the robot (`1`) and for objects that look alike. A close-up needs a `mask` and
+an `iid` to be a `crop`; without them give it as an `overview`.
+
+**A wrong id is worse than no label**: the object then takes the look of another object. When an instance is unclear,
+ask the user, or leave it unlabelled: no mask for it, and `255` (unknown) in an id map.
+
+### Steps for an agent
+
+1. **List the simulated ids** of the first frame and name each one from the user's export code (the mapping from
+   simulator bodies to ids). Ask the user only when a name is unclear.
+
+   ```python
+   import numpy as np
+   from robotdlss import load_clip
+
+   clip = load_clip("my_clip", max_frames=1)
+   for v in clip.views:
+       print(v.name, np.unique(v.ids[0]) if v.ids is not None else "no ids")    # e.g. front [  0   1  10  11 255]
+   ```
+
+2. **Decide the kind of each photo** ([references.md](https://allenai.github.io/RobotDLSS/docs/references.md#what-to-provide)): whole-scene photos are `frame`
+   (only with `camera_of`, [step 3](#3-calibrate-a-camera-optional)) or `overview`; close-ups of one instance are
+   `crop`, or `isolated` on a plain ground.
+3. **Segment each instance** with a promptable segmentation model such as SAM 2 (not part of `robotdlss`; install it
+   separately). Look at the photo, prompt one instance at a time with a box around it, and add a point when the mask
+   leaks.
+4. **Write the labels** as single-channel PNGs of the photo's size: a `mask` (255 on the instance, 0 elsewhere) for a
+   close-up; an `iid_map` for a whole-scene photo, with robot pixels `1`, each object its id, things the simulator
+   does not have (a person, cables, a tool on the table) `255`, everything else `0`. Code:
+   [references.md](https://allenai.github.io/RobotDLSS/docs/references.md#labelling).
+5. **Show the user** every photo with its masks drawn in colour and the id written on each, and ask for a
+   confirmation before rendering.
+6. **Check** with `robotdlss check my_clip` and open `my_clip/check.jpg`. It draws the outlines on the simulated
+   frame and on the references: the same object carries the same number in both.
+
+## 3. Calibrate a camera (optional)
+
+Camera parameters connect a photo to the simulation, in two ways:
+
+- **A static camera of the clip** (the usual case). The parameters place the simulated camera where the real camera
+  is, with the same field of view: they set its `cam_to_world` and `focal` ([inputs.md](https://allenai.github.io/RobotDLSS/docs/inputs.md#cameras)). A photo
+  of the empty workspace from that real camera is then pixel-aligned with the simulated frames, and it becomes the
+  camera's **aligned frame** (`"camera_of": "<camera name>"`). The aligned frame is the most valuable single
+  reference: about 2.5 dB PSNR in our tests, most of it in the background
+  ([references.md](https://allenai.github.io/RobotDLSS/docs/references.md#the-aligned-frame-camera_of)).
+- **Any other calibrated photo**: a wrist-camera photo with its pose from the robot's forward kinematics, a calibrated
+  camera that is not rendered, a phone photo registered with a marker board. Its entry in `refs.json` carries `K`
+  (in the photo's pixels) and `c2w` (in the clip's world frame and axis convention), a **measured camera**
+  ([references.md](https://allenai.github.io/RobotDLSS/docs/references.md#photos-with-a-known-camera-k-c2w)).
+
+**One camera is enough.** Calibrate the static camera that matters most, usually the main camera of the policy.
+Photos of uncalibrated cameras go in as `overview`, without camera parameters. A wrist camera moves and cannot have an
+aligned frame; with a known pose its photos can have a measured camera.
+
+Steps for the aligned frame:
+
+1. **Intrinsics.** Read them from the camera driver (most depth cameras report them) or calibrate with a
+   checkerboard (OpenCV). Record the image size, `fx`, `fy`, `cx`, `cy` and the distortion coefficients.
+2. **Extrinsics.** The camera pose in the robot base frame, from a hand-eye calibration or a measured mount.
+3. **Match the photo to the simulated camera.** RobotDLSS assumes a pinhole camera with square pixels and a centred
+   principal point. Undistort the photo, crop it symmetrically around `(cx, cy)` so that the principal point is at
+   the centre, and give it the simulated camera's aspect ratio (within 1 %; `robotdlss check` tests this). In the
+   simulation, place the camera at the measured pose in the simulator's world frame and set `focal` to `fx` scaled
+   to the simulated image width.
+4. **Check the alignment.** Draw the simulated instance outlines of frame 0 over the photo. Static objects must
+   coincide (as a guide, mask overlap of 0.8 or more). If they do not, give the photo as `overview`.
+5. **Keep the numbers.** Save the calibration next to the photos, for example in `refs/cameras.json`. RobotDLSS does
+   not read that file; it keeps the calibration for the next scene setup, and it gives `K` and `c2w` for other photos
+   of a calibrated camera.
+
+Without calibration everything still works; there is no aligned frame and no measured camera. Never mark a photo from
+a roughly similar viewpoint as `camera_of`, and never guess `K` or `c2w`: a wrong camera is worse than none.
+
+## 4. Write `refs.json`, check and render
+
+A typical new scene: the front camera is calibrated, the side camera is not, two objects, phone photos of the
+objects, the robot and the room.
+
+```json
+{"refs": [
+  {"file": "front_empty.png", "kind": "frame", "iid_map": "front_empty_iid.png", "camera_of": "front"},
+  {"file": "side_empty.png", "kind": "overview", "iid_map": "side_empty_iid.png"},
+  {"file": "phone_wide.jpg", "kind": "overview", "iid_map": "phone_wide_iid.png"},
+  {"file": "mug.jpg", "kind": "crop", "mask": "mug_mask.png", "iid": 10},
+  {"file": "bowl.jpg", "kind": "crop", "mask": "bowl_mask.png", "iid": 11},
+  {"file": "robot_arm.jpg", "kind": "crop", "mask": "robot_arm_mask.png", "iid": 1}
+]}
+```
+
+Without labels, drop the `iid_map` keys, and give close-ups without masks as `overview`. A photo with a measured
+camera adds `"K"` and `"c2w"` to its entry ([example](https://allenai.github.io/RobotDLSS/docs/references.md#photos-with-a-known-camera-k-c2w)). Order:
+aligned frames first, then scene views, then close-ups; entries after the eighth are ignored.
+
+Then:
+
+```bash
+robotdlss check my_clip                                                    # fix every PROBLEM, read every note
+robotdlss render my_clip --out out/test --speed balanced --max-frames 16 --png
+robotdlss render my_clip --out out/my_clip --speed balanced                # the whole episode in one call
+```
+
+Look at `check.jpg` and the first PNGs before the full render. `render_info.json` lists the references that were used
+(`refs_used`), the aligned frames (`aligned`) and the photos with a measured camera (`measured`). When the result
+looks wrong, see [tips.md](https://allenai.github.io/RobotDLSS/docs/tips.md).
+
+## Checklist
+
+- [ ] Photos of the empty workspace, the objects and the robot, under one lighting; phone photos stored upright.
+- [ ] 1 to 8 references, most useful first; 4 to 8 for renders you keep.
+- [ ] Labels, if any, use the simulated ids; the user confirmed the overlays; unclear instances left unlabelled.
+- [ ] `camera_of` only for a calibrated static camera whose alignment check passed; `K` / `c2w` only from a
+      calibration that passes the projection test.
+- [ ] `robotdlss check my_clip` prints `OK`, and `check.jpg` shows the outlines on the right things.
+- [ ] Tell the user which photo would improve the result most (often: an aligned frame, a robot close-up, or a
+      close-up of an object that has none).
 
 ---
 
@@ -1044,7 +1312,7 @@ When the simulator models only the robot and the objects, mark everything else a
 4. **Identity.** Pause on a frame where every object is visible and compare each object with its close-up.
 5. **First and last frame.** Compare them for a region that did not move. A visible change is drift
    ([Long clips](#long-clips)).
-6. **`render_info.json`.** `refs_used`, `aligned`, `refs_without_their_camera` and `infill_share` must match what
+6. **`render_info.json`.** `refs_used`, `aligned`, `measured`, `refs_without_their_camera` and `infill_share` must match what
    you intended.
 
 ---
@@ -1057,7 +1325,7 @@ After this page you can call every public function of the `robotdlss` package wi
 from robotdlss import RobotDLSS, View, Clip, load_clip, save_clip, save_outputs, __version__
 ```
 
-Version documented here: `0.2.0`. Array formats and conventions are defined in [inputs.md](https://allenai.github.io/RobotDLSS/docs/inputs.md); this page
+Version documented here: `0.2.1`. Array formats and conventions are defined in [inputs.md](https://allenai.github.io/RobotDLSS/docs/inputs.md); this page
 lists signatures and behaviour.
 
 ## `View`
@@ -1144,7 +1412,7 @@ episode in one call.
 | `short_side` | render resolution, a multiple of 16. `256` is the training resolution and the fastest; `384` and `512` are sharper and cost more per frame |
 | `temporal` | `True`: frames are rendered as a stream; each frame reads the first output frame and the previous one, which keeps textures stable over time. `False`: every frame on its own |
 | `memory` | with `temporal=True`: the long-term memory. Every camera keeps a bank of its own earlier output frames (one stored about every second, or when the camera has turned or moved noticeably; up to 32, older ones thinned out), and every frame reads it, so a region that comes back into view looks as it did before. The bank lives for one call: render a long episode in one call ([tips.md](https://allenai.github.io/RobotDLSS/docs/tips.md#long-clips)). `False`: only the first and the previous output frame are read |
-| `convention` | axis convention of `cam_to_world` and `normal`: `"opencv"` (+x right, +y down, +z forward) or `"opengl"` (+x right, +y up, looking along -z; MuJoCo's `cam_xmat`) |
+| `convention` | axis convention of `cam_to_world`, `normal` and the `c2w` of reference photos with a measured camera (`refs.json` `K` / `c2w`): `"opencv"` (+x right, +y down, +z forward) or `"opengl"` (+x right, +y up, looking along -z; MuJoCo's `cam_xmat`) |
 | `max_refs` | at most this many references are used, in the order of `refs.json`. Default 8; the model was trained with up to 8 |
 | `aligned` | use a same-camera reference (`camera_of` in `refs.json`) as the aligned frame of that view |
 | `infill` | pixels without geometry and without an instance id (depth invalid and id 255) are filled in from the references. Applies only to views that have `depth`; a view without depth is never in-filled |
@@ -1162,6 +1430,7 @@ dictionary:
 | `buckets` | list of `[h, w]` render sizes, one per distinct size |
 | `refs_used` | file names of the references that were used, in order |
 | `aligned` | file names of the references used as aligned frames |
+| `measured` | file names of the references with a measured camera (`K` and `c2w` in `refs.json`) |
 | `refs_without_their_camera` | file names of references whose `camera_of` names a camera that is not in this call, or a moving camera; they were used as scene overviews |
 | `groups` | group index of every used reference (0 = scene overviews; one group per object id) |
 | `infill_share` | per view, the fraction of pixels marked for in-fill; `0.0` for a view without depth (empty list with `infill=False`) |
@@ -1433,6 +1702,12 @@ OK: 0 problem(s)
 | `reference F: mask 'M' not found` / `iid_map 'M' not found` | fix the path |
 | `reference F: camera_of 'C' is a moving camera (only a static camera can have an aligned photo; remove camera_of)` | remove `camera_of` and give the photo as `overview`, or set `"static": true` if the camera really is fixed |
 | `reference F: a camera_of photo must have the camera's aspect ratio (WxH vs WxH)` | crop the photo to the camera's aspect ratio (within 1 %) and field of view |
+| `reference F: give both 'K' and 'c2w' (...)` | a measured camera needs intrinsics and a pose ([references.md](https://allenai.github.io/RobotDLSS/docs/references.md#photos-with-a-known-camera-k-c2w)) |
+| `reference F: 'K' must be a 3 x 3 matrix (9 numbers)` / `'c2w' must be a 4 x 4 matrix (16 numbers)` / `'K' and 'c2w' must be finite numbers` | fix the numbers |
+| `reference F: 'K' must be [[fx, s, cx], [0, fy, cy], [0, 0, 1]] with fx, fy > 0` | `K` is transposed or is not an intrinsics matrix |
+| `reference F: the last row of 'c2w' must be [0, 0, 0, 1]` | `c2w` is transposed, or is a 3 x 4 matrix padded the wrong way |
+| `reference F: the upper-left 3 x 3 block of 'c2w' must be a rotation (...)` | `c2w` is scaled or mirrored; a camera-to-world pose has a rotation with determinant +1 |
+| `reference F: K / c2w need at least one camera of this clip with cam_to_world (...)` | give the clip's camera poses, or remove `K` and `c2w` |
 
 ### `note` lines (read and decide)
 
@@ -1449,13 +1724,18 @@ OK: 0 problem(s)
 | `N references: only the first 8 are used (order them by usefulness)` | reorder or remove entries |
 | `reference F: no iid_map (the whole photo counts as unknown, id 255)` | add an id map to scene photos |
 | `reference F: camera_of 'C' is not a camera of this clip [...]; it is used as a scene overview` | fine when you render a subset of the cameras with a shared reference folder; otherwise fix the camera name, because the photo is not used as an aligned frame |
+| `reference F: measured camera (K, and c2w in the clip's convention 'C')` | the photo has a measured camera; confirm that `c2w` uses that convention |
+| `reference F: K / c2w are not used (camera_of makes the photo the aligned frame of camera 'C')` | the aligned frame wins; remove `K` and `c2w`, or `camera_of` |
+| `reference F: the principal point (X, Y) is far from the centre of the WxH photo; ...` | `K` is probably for another resolution: scale it with the photo |
+| `reference F: the point that camera 'C' sees at the centre of frame 0 is behind this photo's camera; ...` | `c2w` is probably in the other axis convention; run the projection test of [references.md](https://allenai.github.io/RobotDLSS/docs/references.md#photos-with-a-known-camera-k-c2w) |
 | `objects without a reference (ids [...]): they are rendered from the scene photos only` | add close-ups for these object ids |
 | `reference ids [...] do not appear in the simulated frames that were checked` | a mislabelled reference, or an object that is not in this clip (object ids 10..254 only) |
 | `no check sheet (...)` | the sheet could not be drawn; the reason is in brackets |
 
 ### What the check does not cover
 
-- The axis convention of the camera poses. Run the projection test in [inputs.md](https://allenai.github.io/RobotDLSS/docs/inputs.md#verify-the-camera).
+- The axis convention of the camera poses. Run the projection test in [inputs.md](https://allenai.github.io/RobotDLSS/docs/inputs.md#verify-the-camera). For
+  `K` / `c2w` of reference photos there is only a rough test (a photo camera that faces away from the scene).
 - Depth and ids beyond a sample: the depth range is read from frame 0, the ids from about 8 frames.
 - Whether a `camera_of` photo is really pixel-aligned with its camera. Only the aspect ratio is tested; look at
   `check.jpg`.
@@ -1487,7 +1767,7 @@ folder where model files are cached, and the versions of `diffusers`, `transform
 and `av`. Exit code 0.
 
 ```text
-robotdlss 0.2.0, python 3.12.8
+robotdlss 0.2.1, python 3.12.8
 torch 2.13.0+cu129, cuda available True
 gpu NVIDIA H100 80GB HBM3, 79 GiB
 model files are cached under /home/me/.cache/huggingface/hub

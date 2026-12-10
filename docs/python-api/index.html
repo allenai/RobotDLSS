@@ -44,6 +44,7 @@
           <li><a href="../quickstart/">Quickstart</a></li>
           <li><a href="../inputs/">Inputs: the clip folder and the View fields</a></li>
           <li><a href="../references/">Reference photos</a></li>
+          <li><a href="../new-scene/">A new real scene</a></li>
           <li><a href="../tips/">Tips and failure modes</a></li>
           <li><a href="../python-api/" aria-current="page">Python API</a></li>
           <li><a href="../cli/">Command line</a></li>
@@ -66,7 +67,7 @@
 <p>After this page you can call every public function of the <code>robotdlss</code> package with the right arguments.</p>
 <pre><code class="language-python">from robotdlss import RobotDLSS, View, Clip, load_clip, save_clip, save_outputs, __version__
 </code></pre>
-<p>Version documented here: <code>0.2.0</code>. Array formats and conventions are defined in <a href="../inputs/">inputs.md</a>; this page
+<p>Version documented here: <code>0.2.1</code>. Array formats and conventions are defined in <a href="../inputs/">inputs.md</a>; this page
 lists signatures and behaviour.</p>
 <h2 id="view"><code>View</code> <a class="header-anchor" href="#view">#</a></h2>
 <p>One camera of a simulated clip.</p>
@@ -246,7 +247,7 @@ episode in one call.</p>
 </tr>
 <tr>
 <td><code>convention</code></td>
-<td>axis convention of <code>cam_to_world</code> and <code>normal</code>: <code>&quot;opencv&quot;</code> (+x right, +y down, +z forward) or <code>&quot;opengl&quot;</code> (+x right, +y up, looking along -z; MuJoCo's <code>cam_xmat</code>)</td>
+<td>axis convention of <code>cam_to_world</code>, <code>normal</code> and the <code>c2w</code> of reference photos with a measured camera (<code>refs.json</code> <code>K</code> / <code>c2w</code>): <code>&quot;opencv&quot;</code> (+x right, +y down, +z forward) or <code>&quot;opengl&quot;</code> (+x right, +y up, looking along -z; MuJoCo's <code>cam_xmat</code>)</td>
 </tr>
 <tr>
 <td><code>max_refs</code></td>
@@ -300,6 +301,10 @@ dictionary:</p>
 <tr>
 <td><code>aligned</code></td>
 <td>file names of the references used as aligned frames</td>
+</tr>
+<tr>
+<td><code>measured</code></td>
+<td>file names of the references with a measured camera (<code>K</code> and <code>c2w</code> in <code>refs.json</code>)</td>
 </tr>
 <tr>
 <td><code>refs_without_their_camera</code></td>

@@ -1,0 +1,338 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>A new real scene · RobotDLSS docs</title>
+<meta name="description" content="After this page you can set up RobotDLSS for a new real workspace from a few photos taken with a phone and with the robot&#39;s own cameras, with or without masks and camera calibration.">
+<meta name="color-scheme" content="light dark">
+<link rel="icon" href="../../static/img/favicon.ico?v=804000a5" sizes="48x48">
+<link rel="icon" href="../../static/img/favicon.svg?v=491abe92" type="image/svg+xml">
+<link rel="apple-touch-icon" href="../../static/img/apple-touch-icon.png?v=ebcd37d4">
+<script>try{var t=localStorage.getItem('rd-theme');if(t==='light'||t==='dark')document.documentElement.dataset.theme=t}catch(e){}</script>
+<link rel="stylesheet" href="../../static/css/site.css?v=c4ceae40">
+<link rel="alternate" type="text/markdown" href="../new-scene.md" title="This page as Markdown">
+</head>
+<body class="is-docs">
+<a class="skip" href="#main">Skip to content</a>
+<header class="nav">
+  <div class="nav-in">
+    <a class="brand" href="../../" aria-label="RobotDLSS home">
+      <img class="brand-mark" src="../../static/img/logo_mark.svg?v=491abe92" width="26" height="26" alt="">
+      <span>Robot<span class="brand-dlss">DLSS</span></span>
+    </a>
+    <nav aria-label="Main">
+      <a class="nav-opt" href="../../#showcase">Showcase</a>
+      <a class="nav-opt" href="../../#applications">Applications</a>
+      <a href="../../docs/" aria-current="true">Docs</a>
+      <a href="https://github.com/allenai/RobotDLSS" rel="noopener">Code</a>
+    </nav>
+    <button type="button" class="theme" data-theme-toggle aria-label="Switch theme">
+      <svg class="i-sun" viewBox="0 0 24 24" width="18" height="18" aria-hidden="true"><circle cx="12" cy="12" r="4.2" fill="none" stroke="currentColor" stroke-width="1.8"/><path d="M12 2.5v2.5M12 19v2.5M2.5 12H5M19 12h2.5M5.3 5.3l1.8 1.8M16.9 16.9l1.8 1.8M5.3 18.7l1.8-1.8M16.9 7.1l1.8-1.8" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/></svg>
+      <svg class="i-moon" viewBox="0 0 24 24" width="18" height="18" aria-hidden="true"><path d="M20 14.2A8 8 0 0 1 9.8 4a8 8 0 1 0 10.2 10.2z" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"/></svg>
+    </button>
+  </div>
+</header>
+<main id="main">
+<div class="docs">
+  <aside class="docs-side">
+    <details class="docs-menu" open>
+      <summary>Documentation</summary>
+      <nav aria-label="Documentation">
+        <ul>
+          <li><a href="../">Documentation</a></li>
+          <li><a href="../quickstart/">Quickstart</a></li>
+          <li><a href="../inputs/">Inputs: the clip folder and the View fields</a></li>
+          <li><a href="../references/">Reference photos</a></li>
+          <li><a href="../new-scene/" aria-current="page">A new real scene</a></li>
+          <li><a href="../tips/">Tips and failure modes</a></li>
+          <li><a href="../python-api/">Python API</a></li>
+          <li><a href="../cli/">Command line</a></li>
+          <li><a href="../data/">The RobotDLSS-MolmoSpaces dataset</a></li>
+          <li><a href="../rerender/">Re-render a MuJoCo dataset</a></li>
+          <li><a href="../troubleshooting/">Troubleshooting</a></li>
+        </ul>
+        <p class="docs-side-foot"><a href="../../llms.txt">llms.txt</a> · <a href="../../llms-full.txt">llms-full.txt</a></p>
+      </nav>
+    </details>
+  </aside>
+
+  <article class="docs-main">
+    <div class="docs-tools">
+      <button type="button" class="tool" data-copy-md="../new-scene.md">Copy page as Markdown</button>
+      <a class="tool" href="../new-scene.md">View as Markdown</a>
+    </div>
+    <h1>A new real scene</h1>
+    <div class="prose">
+<p>After this page you can set up RobotDLSS for a new real workspace from a few photos taken with a phone and with the
+robot's own cameras, with or without masks and camera calibration.</p>
+<p>This is the usual path before a deployment in a new place: you have a simulation of the task, and you want its frames
+to look like the real workspace. A few photos are enough for a first render. Masks, camera calibration and more
+viewpoints are optional: each one improves the result, none is required.</p>
+<p>To hand the whole setup to a coding agent, give it the photos and this prompt, from the root of this repository:</p>
+<pre><code class="language-text">Read docs/new-scene.md. The photos of my new workspace are in &lt;folder&gt;. Set up the references for my simulated clip
+&lt;clip folder&gt; and render it with RobotDLSS.
+</code></pre>
+<p>The rest of this page is written for the user and the agent alike. <a href="../references/">references.md</a> has the full rules
+for reference photos; this page is the short path for a new real scene.</p>
+<h2 id="overview">Overview <a class="header-anchor" href="#overview">#</a></h2>
+<div class="table-wrap"><table>
+<thead>
+<tr>
+<th>step</th>
+<th>needed</th>
+<th>what it gives</th>
+<th>who</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><a href="#1-take-photos">1. Take photos</a></td>
+<td>yes, at least one</td>
+<td>the appearance that the output copies</td>
+<td>the user: phone and robot cameras</td>
+</tr>
+<tr>
+<td><a href="#2-label-the-photos-optional">2. Label the photos</a></td>
+<td>optional, recommended</td>
+<td>each object and the robot take the look of the right thing</td>
+<td>the agent, with a segmentation model; the user confirms</td>
+</tr>
+<tr>
+<td><a href="#3-calibrate-a-camera-optional">3. Calibrate a camera</a></td>
+<td>optional</td>
+<td>the photo of that camera becomes its aligned frame, the largest single gain; other calibrated photos get a measured camera</td>
+<td>the user calibrates; the agent sets up the simulated camera and checks the alignment</td>
+</tr>
+<tr>
+<td><a href="#4-write-refsjson-check-and-render">4. Check and render</a></td>
+<td>yes</td>
+<td>the render</td>
+<td>the agent</td>
+</tr>
+</tbody>
+</table></div>
+<h2 id="1-take-photos">1. Take photos <a class="header-anchor" href="#1-take-photos">#</a></h2>
+<p>Two sources, both useful:</p>
+<ul>
+<li><strong>The robot's cameras.</strong> They show the workspace exactly as the policy sees it. Save one image of the empty
+workspace from each static camera, through the robot's own camera driver, at the camera's native resolution.
+These images can become aligned frames (<a href="#3-calibrate-a-camera-optional">step 3</a>).</li>
+<li><strong>A phone.</strong> Wide views from other viewpoints, and close-ups of the objects and of the robot. Use the main lens
+(1x), not the ultra-wide one: strong lens distortion hurts.</li>
+</ul>
+<p>What to photograph, most valuable first:</p>
+<ol>
+<li>The empty workspace from each static robot camera: task objects removed, robot parked or out of view.</li>
+<li>One close-up per task object, from roughly the direction the cameras look at it. The object fills most of the
+picture.</li>
+<li>One or two close-ups of the real arm and gripper. Without them the robot keeps a simulated look.</li>
+<li>One or two wide phone photos from other viewpoints, to show the table, walls and floor that the robot cameras do
+not cover.</li>
+</ol>
+<p>Rules for every photo:</p>
+<ul>
+<li>Use the lighting you want in the output, and the same lighting for all photos.</li>
+<li>Scene photos show the empty workspace. A photo that shows an object where the clip does not have it invites the
+model to paint it there.</li>
+<li>No photo is a frame of the clip that you render.</li>
+<li>Any resolution; PNG or JPEG.</li>
+</ul>
+<p><strong>Phone photos: store them upright.</strong> Phones often save a rotation flag (EXIF orientation) instead of rotating the
+pixels. RobotDLSS reads photos with OpenCV, which applies the flag; other tools, including some segmentation code, do
+not, and their masks then do not fit the photo. Re-save every phone photo upright before labelling, so that every tool
+sees the same pixels:</p>
+<pre><code class="language-python">from pathlib import Path
+from PIL import Image, ImageOps
+
+for p in Path(&quot;my_clip/refs&quot;).glob(&quot;*.jp*g&quot;):
+    ImageOps.exif_transpose(Image.open(p)).convert(&quot;RGB&quot;).save(p, quality=95)
+</code></pre>
+<h3 id="how-many-photos">How many photos <a class="header-anchor" href="#how-many-photos">#</a></h3>
+<p>More viewpoints help, but they are not required. Every photo costs labelling time, and every reference adds work to
+each render call. At most 8 references are used; the model was trained with 4 to 8 per clip.</p>
+<div class="table-wrap"><table>
+<thead>
+<tr>
+<th>set</th>
+<th>photos</th>
+<th>use it for</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>minimal</td>
+<td>1 to 3: one workspace view (from a robot camera if you can), the robot, the most important object</td>
+<td>a first test, quick iterations</td>
+</tr>
+<tr>
+<td>recommended</td>
+<td>4 to 8: the workspace from each static camera, one close-up per object, the robot, one wide view</td>
+<td>the renders you keep</td>
+</tr>
+</tbody>
+</table></div>
+<p>Cover before you repeat. A photo of something that no reference shows yet (an object, a side of the table that a
+camera sees) adds more than a second photo of something that is already covered.</p>
+<h2 id="2-label-the-photos-optional">2. Label the photos (optional) <a class="header-anchor" href="#2-label-the-photos-optional">#</a></h2>
+<p>Labels tell the model which pixels of a photo belong to which simulated thing. <strong>The labels use the ids of the
+simulated segmentation</strong>: the mug that is <code>10</code> in the simulated <code>ids</code> is <code>10</code> in every mask and id map. The id rules
+are in <a href="../inputs/#instance-ids">inputs.md</a>: <code>0</code> modelled background, <code>1</code> robot, <code>10..254</code> objects, <code>255</code> unknown.</p>
+<p>Unlabelled photos still help: a whole-scene photo without an id map counts as unknown (<code>255</code>) and is matched by
+content only. Labels matter most for the robot (<code>1</code>) and for objects that look alike. A close-up needs a <code>mask</code> and
+an <code>iid</code> to be a <code>crop</code>; without them give it as an <code>overview</code>.</p>
+<p><strong>A wrong id is worse than no label</strong>: the object then takes the look of another object. When an instance is unclear,
+ask the user, or leave it unlabelled: no mask for it, and <code>255</code> (unknown) in an id map.</p>
+<h3 id="steps-for-an-agent">Steps for an agent <a class="header-anchor" href="#steps-for-an-agent">#</a></h3>
+<ol>
+<li>
+<p><strong>List the simulated ids</strong> of the first frame and name each one from the user's export code (the mapping from
+simulator bodies to ids). Ask the user only when a name is unclear.</p>
+<pre><code class="language-python">import numpy as np
+from robotdlss import load_clip
+
+clip = load_clip(&quot;my_clip&quot;, max_frames=1)
+for v in clip.views:
+    print(v.name, np.unique(v.ids[0]) if v.ids is not None else &quot;no ids&quot;)    # e.g. front [  0   1  10  11 255]
+</code></pre>
+</li>
+<li>
+<p><strong>Decide the kind of each photo</strong> (<a href="../references/#what-to-provide">references.md</a>): whole-scene photos are <code>frame</code>
+(only with <code>camera_of</code>, <a href="#3-calibrate-a-camera-optional">step 3</a>) or <code>overview</code>; close-ups of one instance are
+<code>crop</code>, or <code>isolated</code> on a plain ground.</p>
+</li>
+<li>
+<p><strong>Segment each instance</strong> with a promptable segmentation model such as SAM 2 (not part of <code>robotdlss</code>; install it
+separately). Look at the photo, prompt one instance at a time with a box around it, and add a point when the mask
+leaks.</p>
+</li>
+<li>
+<p><strong>Write the labels</strong> as single-channel PNGs of the photo's size: a <code>mask</code> (255 on the instance, 0 elsewhere) for a
+close-up; an <code>iid_map</code> for a whole-scene photo, with robot pixels <code>1</code>, each object its id, things the simulator
+does not have (a person, cables, a tool on the table) <code>255</code>, everything else <code>0</code>. Code:
+<a href="../references/#labelling">references.md</a>.</p>
+</li>
+<li>
+<p><strong>Show the user</strong> every photo with its masks drawn in colour and the id written on each, and ask for a
+confirmation before rendering.</p>
+</li>
+<li>
+<p><strong>Check</strong> with <code>robotdlss check my_clip</code> and open <code>my_clip/check.jpg</code>. It draws the outlines on the simulated
+frame and on the references: the same object carries the same number in both.</p>
+</li>
+</ol>
+<h2 id="3-calibrate-a-camera-optional">3. Calibrate a camera (optional) <a class="header-anchor" href="#3-calibrate-a-camera-optional">#</a></h2>
+<p>Camera parameters connect a photo to the simulation, in two ways:</p>
+<ul>
+<li><strong>A static camera of the clip</strong> (the usual case). The parameters place the simulated camera where the real camera
+is, with the same field of view: they set its <code>cam_to_world</code> and <code>focal</code> (<a href="../inputs/#cameras">inputs.md</a>). A photo
+of the empty workspace from that real camera is then pixel-aligned with the simulated frames, and it becomes the
+camera's <strong>aligned frame</strong> (<code>&quot;camera_of&quot;: &quot;&lt;camera name&gt;&quot;</code>). The aligned frame is the most valuable single
+reference: about 2.5 dB PSNR in our tests, most of it in the background
+(<a href="../references/#the-aligned-frame-camera_of">references.md</a>).</li>
+<li><strong>Any other calibrated photo</strong>: a wrist-camera photo with its pose from the robot's forward kinematics, a calibrated
+camera that is not rendered, a phone photo registered with a marker board. Its entry in <code>refs.json</code> carries <code>K</code>
+(in the photo's pixels) and <code>c2w</code> (in the clip's world frame and axis convention), a <strong>measured camera</strong>
+(<a href="../references/#photos-with-a-known-camera-k-c2w">references.md</a>).</li>
+</ul>
+<p><strong>One camera is enough.</strong> Calibrate the static camera that matters most, usually the main camera of the policy.
+Photos of uncalibrated cameras go in as <code>overview</code>, without camera parameters. A wrist camera moves and cannot have an
+aligned frame; with a known pose its photos can have a measured camera.</p>
+<p>Steps for the aligned frame:</p>
+<ol>
+<li><strong>Intrinsics.</strong> Read them from the camera driver (most depth cameras report them) or calibrate with a
+checkerboard (OpenCV). Record the image size, <code>fx</code>, <code>fy</code>, <code>cx</code>, <code>cy</code> and the distortion coefficients.</li>
+<li><strong>Extrinsics.</strong> The camera pose in the robot base frame, from a hand-eye calibration or a measured mount.</li>
+<li><strong>Match the photo to the simulated camera.</strong> RobotDLSS assumes a pinhole camera with square pixels and a centred
+principal point. Undistort the photo, crop it symmetrically around <code>(cx, cy)</code> so that the principal point is at
+the centre, and give it the simulated camera's aspect ratio (within 1 %; <code>robotdlss check</code> tests this). In the
+simulation, place the camera at the measured pose in the simulator's world frame and set <code>focal</code> to <code>fx</code> scaled
+to the simulated image width.</li>
+<li><strong>Check the alignment.</strong> Draw the simulated instance outlines of frame 0 over the photo. Static objects must
+coincide (as a guide, mask overlap of 0.8 or more). If they do not, give the photo as <code>overview</code>.</li>
+<li><strong>Keep the numbers.</strong> Save the calibration next to the photos, for example in <code>refs/cameras.json</code>. RobotDLSS does
+not read that file; it keeps the calibration for the next scene setup, and it gives <code>K</code> and <code>c2w</code> for other photos
+of a calibrated camera.</li>
+</ol>
+<p>Without calibration everything still works; there is no aligned frame and no measured camera. Never mark a photo from
+a roughly similar viewpoint as <code>camera_of</code>, and never guess <code>K</code> or <code>c2w</code>: a wrong camera is worse than none.</p>
+<h2 id="4-write-refsjson-check-and-render">4. Write <code>refs.json</code>, check and render <a class="header-anchor" href="#4-write-refsjson-check-and-render">#</a></h2>
+<p>A typical new scene: the front camera is calibrated, the side camera is not, two objects, phone photos of the
+objects, the robot and the room.</p>
+<pre><code class="language-json">{&quot;refs&quot;: [
+  {&quot;file&quot;: &quot;front_empty.png&quot;, &quot;kind&quot;: &quot;frame&quot;, &quot;iid_map&quot;: &quot;front_empty_iid.png&quot;, &quot;camera_of&quot;: &quot;front&quot;},
+  {&quot;file&quot;: &quot;side_empty.png&quot;, &quot;kind&quot;: &quot;overview&quot;, &quot;iid_map&quot;: &quot;side_empty_iid.png&quot;},
+  {&quot;file&quot;: &quot;phone_wide.jpg&quot;, &quot;kind&quot;: &quot;overview&quot;, &quot;iid_map&quot;: &quot;phone_wide_iid.png&quot;},
+  {&quot;file&quot;: &quot;mug.jpg&quot;, &quot;kind&quot;: &quot;crop&quot;, &quot;mask&quot;: &quot;mug_mask.png&quot;, &quot;iid&quot;: 10},
+  {&quot;file&quot;: &quot;bowl.jpg&quot;, &quot;kind&quot;: &quot;crop&quot;, &quot;mask&quot;: &quot;bowl_mask.png&quot;, &quot;iid&quot;: 11},
+  {&quot;file&quot;: &quot;robot_arm.jpg&quot;, &quot;kind&quot;: &quot;crop&quot;, &quot;mask&quot;: &quot;robot_arm_mask.png&quot;, &quot;iid&quot;: 1}
+]}
+</code></pre>
+<p>Without labels, drop the <code>iid_map</code> keys, and give close-ups without masks as <code>overview</code>. A photo with a measured
+camera adds <code>&quot;K&quot;</code> and <code>&quot;c2w&quot;</code> to its entry (<a href="../references/#photos-with-a-known-camera-k-c2w">example</a>). Order:
+aligned frames first, then scene views, then close-ups; entries after the eighth are ignored.</p>
+<p>Then:</p>
+<pre><code class="language-bash">robotdlss check my_clip                                                    # fix every PROBLEM, read every note
+robotdlss render my_clip --out out/test --speed balanced --max-frames 16 --png
+robotdlss render my_clip --out out/my_clip --speed balanced                # the whole episode in one call
+</code></pre>
+<p>Look at <code>check.jpg</code> and the first PNGs before the full render. <code>render_info.json</code> lists the references that were used
+(<code>refs_used</code>), the aligned frames (<code>aligned</code>) and the photos with a measured camera (<code>measured</code>). When the result
+looks wrong, see <a href="../tips/">tips.md</a>.</p>
+<h2 id="checklist">Checklist <a class="header-anchor" href="#checklist">#</a></h2>
+<ul>
+<li>[ ] Photos of the empty workspace, the objects and the robot, under one lighting; phone photos stored upright.</li>
+<li>[ ] 1 to 8 references, most useful first; 4 to 8 for renders you keep.</li>
+<li>[ ] Labels, if any, use the simulated ids; the user confirmed the overlays; unclear instances left unlabelled.</li>
+<li>[ ] <code>camera_of</code> only for a calibrated static camera whose alignment check passed; <code>K</code> / <code>c2w</code> only from a
+calibration that passes the projection test.</li>
+<li>[ ] <code>robotdlss check my_clip</code> prints <code>OK</code>, and <code>check.jpg</code> shows the outlines on the right things.</li>
+<li>[ ] Tell the user which photo would improve the result most (often: an aligned frame, a robot close-up, or a
+close-up of an object that has none).</li>
+</ul>
+
+    </div>
+    <nav class="docs-pager" aria-label="Previous and next page">
+<a class="prev" href="../references/"><span>Previous</span>Reference photos</a><a class="next" href="../tips/"><span>Next</span>Tips and failure modes</a>    </nav>
+  </article>
+
+  <aside class="docs-toc" aria-label="On this page">
+    <p>On this page</p>
+    <ul>
+      <li><a href="#overview">Overview</a>
+      </li>
+      <li><a href="#1-take-photos">1. Take photos</a>
+        <ul><li><a href="#how-many-photos">How many photos</a></li></ul>
+      </li>
+      <li><a href="#2-label-the-photos-optional">2. Label the photos (optional)</a>
+        <ul><li><a href="#steps-for-an-agent">Steps for an agent</a></li></ul>
+      </li>
+      <li><a href="#3-calibrate-a-camera-optional">3. Calibrate a camera (optional)</a>
+      </li>
+      <li><a href="#4-write-refsjson-check-and-render">4. Write refs.json, check and render</a>
+      </li>
+      <li><a href="#checklist">Checklist</a>
+      </li>
+    </ul>
+  </aside>
+</div>
+</main>
+<footer class="foot">
+  <div class="foot-in">
+    <p class="foot-links">
+      <a href="../../docs/">Docs</a>
+      <a href="https://github.com/allenai/RobotDLSS" rel="noopener">Code</a>
+      <a href="https://huggingface.co/allenai/RobotDLSS" rel="noopener">Model</a>
+      <a href="https://huggingface.co/datasets/allenai/RobotDLSS-MolmoSpaces" rel="noopener">Data</a>
+      <a href="../../llms.txt">llms.txt</a>
+    </p>
+    <p>DLSS is a trademark of NVIDIA Corporation. This project is not affiliated with or endorsed by NVIDIA.</p>
+  </div>
+</footer>
+<script src="../../static/js/site.js?v=f3ce6ebd" defer></script>
+<script>
+  /* the docs menu is a <details>: open on wide screens, collapsed on phones */
+  (function () { var d = document.querySelector('.docs-menu'); if (d && window.matchMedia('(max-width: 900px)').matches) d.removeAttribute('open'); })();
+</script>
+</body>
+</html>

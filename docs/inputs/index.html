@@ -44,6 +44,7 @@
           <li><a href="../quickstart/">Quickstart</a></li>
           <li><a href="../inputs/" aria-current="page">Inputs: the clip folder and the View fields</a></li>
           <li><a href="../references/">Reference photos</a></li>
+          <li><a href="../new-scene/">A new real scene</a></li>
           <li><a href="../tips/">Tips and failure modes</a></li>
           <li><a href="../python-api/">Python API</a></li>
           <li><a href="../cli/">Command line</a></li>
@@ -273,7 +274,8 @@ block and <code>t</code> the last column, in metres. The axis convention is decl
 </tr>
 </tbody>
 </table></div>
-<p>The package converts internally. The world frame is arbitrary: only the relative poses between the cameras, and over
+<p>The package converts internally. The same convention applies to the <code>c2w</code> of reference photos with a measured camera
+(<a href="../references/#photos-with-a-known-camera-k-c2w">references.md</a>). The world frame is arbitrary: only the relative poses between the cameras, and over
 time, matter. Consequences:</p>
 <ul>
 <li>Several cameras: all poses must be in the same world frame.</li>

@@ -51,7 +51,7 @@ The rest of this section is written for the agent. Execute the steps in order. D
    python -m robotdlss info
    ```
 
-   Expected: a `robotdlss 0.2.0` line, `torch 2.13... cuda available True`, a `gpu ...` line, the folder where
+   Expected: a `robotdlss 0.2.1` line, `torch 2.13... cuda available True`, a `gpu ...` line, the folder where
    model files are cached, and a version for `diffusers`, `transformers`, `peft`, `safetensors`, `triton` and `av`.
    The transformers version must be below 5. If a line says `not installed`, see
    [troubleshooting.md](https://allenai.github.io/RobotDLSS/docs/troubleshooting.md). Confirm that the cache folder has about 13 GB of free space.

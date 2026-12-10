@@ -6,7 +6,7 @@ After this page you can call every public function of the `robotdlss` package wi
 from robotdlss import RobotDLSS, View, Clip, load_clip, save_clip, save_outputs, __version__
 ```
 
-Version documented here: `0.2.0`. Array formats and conventions are defined in [inputs.md](https://allenai.github.io/RobotDLSS/docs/inputs.md); this page
+Version documented here: `0.2.1`. Array formats and conventions are defined in [inputs.md](https://allenai.github.io/RobotDLSS/docs/inputs.md); this page
 lists signatures and behaviour.
 
 ## `View`
@@ -93,7 +93,7 @@ episode in one call.
 | `short_side` | render resolution, a multiple of 16. `256` is the training resolution and the fastest; `384` and `512` are sharper and cost more per frame |
 | `temporal` | `True`: frames are rendered as a stream; each frame reads the first output frame and the previous one, which keeps textures stable over time. `False`: every frame on its own |
 | `memory` | with `temporal=True`: the long-term memory. Every camera keeps a bank of its own earlier output frames (one stored about every second, or when the camera has turned or moved noticeably; up to 32, older ones thinned out), and every frame reads it, so a region that comes back into view looks as it did before. The bank lives for one call: render a long episode in one call ([tips.md](https://allenai.github.io/RobotDLSS/docs/tips.md#long-clips)). `False`: only the first and the previous output frame are read |
-| `convention` | axis convention of `cam_to_world` and `normal`: `"opencv"` (+x right, +y down, +z forward) or `"opengl"` (+x right, +y up, looking along -z; MuJoCo's `cam_xmat`) |
+| `convention` | axis convention of `cam_to_world`, `normal` and the `c2w` of reference photos with a measured camera (`refs.json` `K` / `c2w`): `"opencv"` (+x right, +y down, +z forward) or `"opengl"` (+x right, +y up, looking along -z; MuJoCo's `cam_xmat`) |
 | `max_refs` | at most this many references are used, in the order of `refs.json`. Default 8; the model was trained with up to 8 |
 | `aligned` | use a same-camera reference (`camera_of` in `refs.json`) as the aligned frame of that view |
 | `infill` | pixels without geometry and without an instance id (depth invalid and id 255) are filled in from the references. Applies only to views that have `depth`; a view without depth is never in-filled |
@@ -111,6 +111,7 @@ dictionary:
 | `buckets` | list of `[h, w]` render sizes, one per distinct size |
 | `refs_used` | file names of the references that were used, in order |
 | `aligned` | file names of the references used as aligned frames |
+| `measured` | file names of the references with a measured camera (`K` and `c2w` in `refs.json`) |
 | `refs_without_their_camera` | file names of references whose `camera_of` names a camera that is not in this call, or a moving camera; they were used as scene overviews |
 | `groups` | group index of every used reference (0 = scene overviews; one group per object id) |
 | `infill_share` | per view, the fraction of pixels marked for in-fill; `0.0` for a view without depth (empty list with `infill=False`) |

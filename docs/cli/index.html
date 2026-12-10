@@ -44,6 +44,7 @@
           <li><a href="../quickstart/">Quickstart</a></li>
           <li><a href="../inputs/">Inputs: the clip folder and the View fields</a></li>
           <li><a href="../references/">Reference photos</a></li>
+          <li><a href="../new-scene/">A new real scene</a></li>
           <li><a href="../tips/">Tips and failure modes</a></li>
           <li><a href="../python-api/">Python API</a></li>
           <li><a href="../cli/" aria-current="page">Command line</a></li>
@@ -300,6 +301,30 @@ OK: 0 problem(s)
 <td><code>reference F: a camera_of photo must have the camera's aspect ratio (WxH vs WxH)</code></td>
 <td>crop the photo to the camera's aspect ratio (within 1 %) and field of view</td>
 </tr>
+<tr>
+<td><code>reference F: give both 'K' and 'c2w' (...)</code></td>
+<td>a measured camera needs intrinsics and a pose (<a href="../references/#photos-with-a-known-camera-k-c2w">references.md</a>)</td>
+</tr>
+<tr>
+<td><code>reference F: 'K' must be a 3 x 3 matrix (9 numbers)</code> / <code>'c2w' must be a 4 x 4 matrix (16 numbers)</code> / <code>'K' and 'c2w' must be finite numbers</code></td>
+<td>fix the numbers</td>
+</tr>
+<tr>
+<td><code>reference F: 'K' must be [[fx, s, cx], [0, fy, cy], [0, 0, 1]] with fx, fy &gt; 0</code></td>
+<td><code>K</code> is transposed or is not an intrinsics matrix</td>
+</tr>
+<tr>
+<td><code>reference F: the last row of 'c2w' must be [0, 0, 0, 1]</code></td>
+<td><code>c2w</code> is transposed, or is a 3 x 4 matrix padded the wrong way</td>
+</tr>
+<tr>
+<td><code>reference F: the upper-left 3 x 3 block of 'c2w' must be a rotation (...)</code></td>
+<td><code>c2w</code> is scaled or mirrored; a camera-to-world pose has a rotation with determinant +1</td>
+</tr>
+<tr>
+<td><code>reference F: K / c2w need at least one camera of this clip with cam_to_world (...)</code></td>
+<td>give the clip's camera poses, or remove <code>K</code> and <code>c2w</code></td>
+</tr>
 </tbody>
 </table></div>
 <h3 id="note-lines-read-and-decide"><code>note</code> lines (read and decide) <a class="header-anchor" href="#note-lines-read-and-decide">#</a></h3>
@@ -356,6 +381,22 @@ OK: 0 problem(s)
 <td>fine when you render a subset of the cameras with a shared reference folder; otherwise fix the camera name, because the photo is not used as an aligned frame</td>
 </tr>
 <tr>
+<td><code>reference F: measured camera (K, and c2w in the clip's convention 'C')</code></td>
+<td>the photo has a measured camera; confirm that <code>c2w</code> uses that convention</td>
+</tr>
+<tr>
+<td><code>reference F: K / c2w are not used (camera_of makes the photo the aligned frame of camera 'C')</code></td>
+<td>the aligned frame wins; remove <code>K</code> and <code>c2w</code>, or <code>camera_of</code></td>
+</tr>
+<tr>
+<td><code>reference F: the principal point (X, Y) is far from the centre of the WxH photo; ...</code></td>
+<td><code>K</code> is probably for another resolution: scale it with the photo</td>
+</tr>
+<tr>
+<td><code>reference F: the point that camera 'C' sees at the centre of frame 0 is behind this photo's camera; ...</code></td>
+<td><code>c2w</code> is probably in the other axis convention; run the projection test of <a href="../references/#photos-with-a-known-camera-k-c2w">references.md</a></td>
+</tr>
+<tr>
 <td><code>objects without a reference (ids [...]): they are rendered from the scene photos only</code></td>
 <td>add close-ups for these object ids</td>
 </tr>
@@ -371,7 +412,8 @@ OK: 0 problem(s)
 </table></div>
 <h3 id="what-the-check-does-not-cover">What the check does not cover <a class="header-anchor" href="#what-the-check-does-not-cover">#</a></h3>
 <ul>
-<li>The axis convention of the camera poses. Run the projection test in <a href="../inputs/#verify-the-camera">inputs.md</a>.</li>
+<li>The axis convention of the camera poses. Run the projection test in <a href="../inputs/#verify-the-camera">inputs.md</a>. For
+<code>K</code> / <code>c2w</code> of reference photos there is only a rough test (a photo camera that faces away from the scene).</li>
 <li>Depth and ids beyond a sample: the depth range is read from frame 0, the ids from about 8 frames.</li>
 <li>Whether a <code>camera_of</code> photo is really pixel-aligned with its camera. Only the aspect ratio is tested; look at
 <code>check.jpg</code>.</li>
@@ -398,7 +440,7 @@ RGB).</li>
 <p>Prints the versions of <code>robotdlss</code>, Python and torch, whether CUDA is available, the name and memory of GPU 0, the
 folder where model files are cached, and the versions of <code>diffusers</code>, <code>transformers</code>, <code>peft</code>, <code>safetensors</code>, <code>triton</code>
 and <code>av</code>. Exit code 0.</p>
-<pre><code class="language-text">robotdlss 0.2.0, python 3.12.8
+<pre><code class="language-text">robotdlss 0.2.1, python 3.12.8
 torch 2.13.0+cu129, cuda available True
 gpu NVIDIA H100 80GB HBM3, 79 GiB
 model files are cached under /home/me/.cache/huggingface/hub
