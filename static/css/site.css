@@ -116,6 +116,9 @@ code, pre, kbd { font-family: var(--mono); font-size: .9em; }
 .btn:hover { border-color: var(--text); }
 .btn.is-primary { background: var(--ink); border-color: var(--ink); color: var(--ink-on); }
 .btn.is-primary:hover { opacity: .88; }
+/* the paper button in arXiv red (#b31b1b), the same in both themes; white text is 6.6:1 on it */
+.btn.is-arxiv { background: #b31b1b; border-color: #b31b1b; color: #fff; }
+.btn.is-arxiv:hover { background: #8f1515; border-color: #8f1515; }
 .btn.is-disabled { color: var(--muted); background: transparent; border-style: dashed; cursor: not-allowed; }
 .hero-media { margin-top: clamp(26px, 3.2vw, 40px); }
 .hero-hint { margin: 14px 0 0; color: var(--muted); font-size: .88rem; }
