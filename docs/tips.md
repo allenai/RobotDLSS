@@ -239,5 +239,5 @@ When the simulator models only the robot and the objects, mark everything else a
 4. **Identity.** Pause on a frame where every object is visible and compare each object with its close-up.
 5. **First and last frame.** Compare them for a region that did not move. A visible change is drift
    ([Long clips](#long-clips)).
-6. **`render_info.json`.** `refs_used`, `aligned`, `refs_without_their_camera` and `infill_share` must match what
+6. **`render_info.json`.** `refs_used`, `aligned`, `measured`, `refs_without_their_camera` and `infill_share` must match what
    you intended.

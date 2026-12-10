@@ -76,6 +76,9 @@ generate references from the first simulated frame with an image-editing model (
 - Ids in the labels are the ids of the simulated frames.
 - `camera_of` marks a photo pixel-aligned with a static clip camera. It is the most valuable reference. It must not
   be a frame of the clip and should show the empty workspace.
+- `K` + `c2w` (optional) give a photo a measured camera: `K` in the photo's pixels, `c2w` camera-to-world in the
+  clip's world frame and axis convention. Only from a verified calibration; `camera_of` takes precedence.
+  Detail: `docs/references.md`.
 - References must agree with each other (lighting, table colour, scene state).
 
 **New real workspace** (the user photographs a new deployment scene with a phone and the robot's cameras): follow
@@ -88,8 +91,10 @@ generate references from the first simulated frame with an image-editing model (
   the simulated segmentation, show the user the overlays, and leave unclear instances unlabelled: a wrong id is worse
   than none.
 - Camera calibration is optional, and one camera is enough. It places the simulated camera; the photo from that
-  calibrated static camera then becomes its aligned frame (`camera_of`) after the outline check passes. Photos of
-  uncalibrated cameras are `overview`. Never put `K` or `c2w` into `refs.json`.
+  calibrated static camera then becomes its aligned frame (`camera_of`) after the outline check passes. Another photo
+  with known intrinsics and pose (a wrist-camera photo with a pose from forward kinematics) can carry `K` (its pixels)
+  and `c2w` (the clip's world frame and convention) in `refs.json`. Photos of uncalibrated cameras are `overview`;
+  never guess `K` or `c2w`.
 
 ### 4. Check
 

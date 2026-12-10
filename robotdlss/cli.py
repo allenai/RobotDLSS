@@ -14,11 +14,25 @@ from pathlib import Path
 import numpy as np
 
 
+def _centre_point(v, convention: str) -> np.ndarray:
+    """World point that camera v sees at the centre of frame 0 (its depth there, or 1 m without depth)."""
+    H, W = v.rgb.shape[1:3]
+    d = 1.0
+    if v.depth is not None:
+        z = np.asarray(v.depth[0], np.float64)[H // 2 - 2:H // 2 + 3, W // 2 - 2:W // 2 + 3]
+        z = z[np.isfinite(z) & (z > 0)]
+        d = float(np.median(z)) if z.size else 1.0
+    c2w = np.asarray(v.cam_to_world, np.float64)
+    c2w = c2w[0] if c2w.ndim == 3 else c2w
+    return (c2w @ np.array([0.0, 0.0, d if convention == "opencv" else -d, 1.0]))[:3]
+
+
 def _check(clip_dir: str, sheet: bool = True, max_frames: int = 0) -> int:
     """Validate a clip folder: shapes, id conventions, references.  Prints problems; returns their number."""
     import cv2
 
     from . import clip as C
+    from ._core import refcam
 
     problems, notes = [], []
     c = C.load_clip(clip_dir, max_frames=max_frames)
@@ -112,6 +126,38 @@ def _check(clip_dir: str, sheet: bool = True, max_frames: int = 0) -> int:
                 elif im is not None and abs(im.shape[1] / im.shape[0] - W / H) > 0.01 * W / H:
                     problems.append(f"reference {r['file']}: a camera_of photo must have the camera's aspect ratio "
                                     f"({im.shape[1]}x{im.shape[0]} vs {W}x{H})")
+            if r.get("K") is not None or r.get("c2w") is not None:
+                if r.get("camera_of") in names and by_name[r["camera_of"]].static:
+                    notes.append(f"reference {r['file']}: K / c2w are not used (camera_of makes the photo the aligned "
+                                 f"frame of camera {r['camera_of']!r})")
+                    m = None
+                else:
+                    try:
+                        m = refcam.parse(r, c.convention)
+                    except ValueError as e:
+                        problems.append(str(e))
+                        m = None
+                posed = [v for v in c.views if v.cam_to_world is not None]
+                if m is not None and not posed:
+                    problems.append(f"reference {r['file']}: K / c2w need at least one camera of this clip with "
+                                    f"cam_to_world (the photo's pose is given in the clip's world frame)")
+                elif m is not None:
+                    K, c2w = m
+                    notes.append(f"reference {r['file']}: measured camera (K, and c2w in the clip's convention "
+                                 f"{c.convention!r})")
+                    im = cv2.imread(str(f), cv2.IMREAD_COLOR)
+                    if im is not None:
+                        h, w = im.shape[:2]
+                        if not (0.25 * w < K[0, 2] < 0.75 * w and 0.25 * h < K[1, 2] < 0.75 * h):
+                            notes.append(f"reference {r['file']}: the principal point ({K[0, 2]:.0f}, {K[1, 2]:.0f}) "
+                                         f"is far from the centre of the {w}x{h} photo; K must be in pixels of this "
+                                         f"photo file (was it calibrated at another resolution?)")
+                    x = np.linalg.inv(c2w) @ np.append(_centre_point(posed[0], c.convention), 1.0)
+                    if x[2] >= 0:  # c2w is in OpenGL axes here: the camera looks along -z
+                        notes.append(f"reference {r['file']}: the point that camera {posed[0].name!r} sees at the "
+                                     f"centre of frame 0 is behind this photo's camera; if the photo shows that part "
+                                     f"of the scene, its c2w uses the wrong axis convention (the clip declares "
+                                     f"{c.convention!r})")
         missing = sorted(scene_ids - ref_ids)
         if missing:
             notes.append(f"objects without a reference (ids {missing}): they are rendered from the scene photos only")

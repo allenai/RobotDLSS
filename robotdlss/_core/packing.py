@@ -7,6 +7,7 @@ import cv2
 import numpy as np
 import torch
 from . import batching as R
+from . import refcam
 
 W = ""
 VIEW_BUCKETS = R.make_buckets(256, 1024, 16)
@@ -82,13 +83,12 @@ def read_image(path: Path, flags=cv2.IMREAD_COLOR) -> np.ndarray:
     return np.ascontiguousarray(img[..., ::-1]) if img.ndim == 3 else img
 
 
-def explicit_camera(r: dict, photo_hw: tuple, win: R.Window, bucket: tuple, canon: tuple) -> tuple:
+def explicit_camera(measured: tuple, photo_hw: tuple, win: R.Window, bucket: tuple, canon: tuple) -> tuple:
+    """measured: (K, c2w) from refcam.parse, c2w in OpenGL axes in the clip's world frame."""
+    K, c2w = measured
     pa, Ra = (np.asarray(x, np.float64) for x in canon)
-    c2w = np.asarray(r["c2w"], np.float64).reshape(4, 4)
     R_rel, p_rel = (Ra.T @ c2w[:3, :3], Ra.T @ (c2w[:3, 3] - pa))
-    return R.ref_camera(
-        np.asarray(r["K"], np.float64).reshape(3, 3), R_rel, p_rel, R._affine(win, photo_hw, bucket)[0], False
-    )
+    return R.ref_camera(K, R_rel, p_rel, R._affine(win, photo_hw, bucket)[0], False)
 
 
 def refs_from_json(
@@ -99,7 +99,10 @@ def refs_from_json(
     cameras: list,
     static: list,
     canon: tuple | None = None,
+    convention: str = "opengl",
 ) -> tuple[list, list, list]:
+    """canon: the clip's world frame (position, rotation of the first view at frame 0), None when no view has a pose.
+    convention: axis convention of the refs.json ``c2w`` keys, the same as the clip's ``cam_to_world``."""
     doc = json.loads((folder / "refs.json").read_text())
     items, pictures, records = ([], [], [])
     for r in doc["refs"]:
@@ -122,11 +125,12 @@ def refs_from_json(
             if not static[v]:
                 raise ValueError(f"{folder}: camera_of {camera!r} moves; v1 gives cameras to static ones only")
             item, rgb = same_camera_ref(img, ids, views[v], view_windows[v], native_hws[v], r["kind"], iid)
-        elif r.get("K") is not None and r.get("c2w") is not None:
+        elif (measured := refcam.parse(r, convention)) is not None:
             if canon is None:
-                raise ValueError(f"{folder}: {r['file']} has K / c2w, but this clip has no world (real -> sim)")
+                raise ValueError(f"{folder}: {r['file']} has K / c2w, but no camera of this clip has a pose "
+                                 f"(cam_to_world); give the clip's camera poses, or remove K and c2w")
             rgb, rids, win, bucket = fit_picture(img, ids)
-            item = ref_item(rgb, rids, iid, r["kind"], explicit_camera(r, img.shape[:2], win, bucket, canon))
+            item = ref_item(rgb, rids, iid, r["kind"], explicit_camera(measured, img.shape[:2], win, bucket, canon))
             camera = "measured"
         else:
             rgb, rids, _, _ = fit_picture(img, ids)

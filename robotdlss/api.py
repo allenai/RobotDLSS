@@ -118,7 +118,8 @@ class RobotDLSS:
                       32, thinned out over time) and every frame reads it, so a region that comes back into view looks
                       as it did before.  The bank lives for one ``render`` call: render a long clip in ONE call.
                       False: only the first and the previous frame are read.
-        convention    axis convention of ``cam_to_world`` and ``normal``: "opencv" (+x right, +y down, +z forward) or
+        convention    axis convention of ``cam_to_world``, ``normal`` and the ``c2w`` of reference photos with a
+                      measured camera (refs.json ``K`` / ``c2w``): "opencv" (+x right, +y down, +z forward) or
                       "opengl" (+x right, +y up, looking along -z; MuJoCo's cam_xmat).
         aligned       use a same-camera reference photo (refs.json ``camera_of``) as the aligned frame of that view.
         infill        pixels without geometry and without an instance id are filled in from the references.
@@ -163,7 +164,7 @@ class RobotDLSS:
             packed.append(d)
         t0 = time.time()
         batch, tt, info = inputs.build_batch(packed, str(references), short_side=short_side, max_refs=max_refs,
-                                             aligned=aligned, infill=infill)
+                                             aligned=aligned, infill=infill, convention=convention)
         t1 = time.time()
         banks = {}
         out = loader.render(self._model, self._fast, batch, tt, temporal=temporal, device=self.device,

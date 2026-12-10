@@ -108,3 +108,113 @@ def test_moving_camera_photo_is_not_aligned(tmp_path):
     packed["name"] = "front"
     batch, times, info = inputs.build_batch([packed], c.references, short_side=96)
     assert info["aligned"] == []
+
+
+def _rot(ax, deg):
+    a = np.radians(deg)
+    c, s = np.cos(a), np.sin(a)
+    i, j = [(1, 2), (2, 0), (0, 1)][ax]
+    m = np.eye(3)
+    m[i, i] = m[j, j] = c
+    m[i, j], m[j, i] = -s, s
+    return m
+
+
+def _measured_clip(tmp_path, convention, ref_pose=None, with_pose=True, keys=("K", "c2w")):
+    """One static camera with a rotated pose (given in `convention`) and one photo of the camera's size with K / c2w."""
+    T, H, W = 3, 96, 160
+    pose_cv = np.eye(4)  # the camera in OpenCV axes, then expressed in the requested convention
+    pose_cv[:3, :3] = _rot(1, 30) @ _rot(0, -20)
+    pose_cv[:3, 3] = [0.3, -0.2, 1.0]
+    to = np.diag([1.0, -1.0, -1.0, 1.0]) if convention == "opengl" else np.eye(4)
+    pose = pose_cv @ to
+    views = [View(rgb=np.zeros((T, H, W, 3), np.uint8), depth=np.full((T, H, W), 1.5, np.float32),
+                  ids=np.zeros((T, H, W), np.uint8), focal=140.0, cam_to_world=pose if with_pose else None,
+                  static=True, name="front")]
+    d = tmp_path / f"clip_{convention}"
+    save_clip(str(d), views, fps=10, convention=convention)
+    import cv2
+
+    (d / "refs").mkdir()
+    cv2.imwrite(str(d / "refs" / "photo.png"), np.zeros((H, W, 3), np.uint8))
+    K = [[140.0, 0.0, (W - 1) / 2], [0.0, 140.0, (H - 1) / 2], [0.0, 0.0, 1.0]]
+    ref = dict(file="photo.png", kind="overview", K=K, c2w=(pose if ref_pose is None else ref_pose @ to).tolist())
+    ref = {k: x for k, x in ref.items() if k not in ("K", "c2w") or k in keys}
+    (d / "refs" / "refs.json").write_text(json.dumps({"refs": [ref]}))
+    return d, pose_cv
+
+
+def _measured_batch(d):
+    from robotdlss._core import inputs
+    from robotdlss.api import _to_opengl
+
+    c = load_clip(str(d))
+    v = c.views[0]
+    c2w = None if v.cam_to_world is None else _to_opengl(v.cam_to_world, len(v.rgb), c.convention)
+    packed = inputs.view(v.rgb, depth=v.depth, iid=v.ids, focal=v.focal, c2w=c2w, times=c.times, static=True,
+                         camera=c2w is not None)
+    packed["name"] = "front"
+    batch, _, info = inputs.build_batch([packed], c.references, short_side=96, convention=c.convention)
+    ref = next(iter(batch["refs"].values()))
+    view = next(iter(batch["views"].values()))
+    return ref, view, info
+
+
+@pytest.mark.parametrize("convention", ["opencv", "opengl"])
+def test_measured_reference_is_its_camera(tmp_path, convention):
+    """A photo with K / c2w of the clip camera itself gets that camera's pose, in either axis convention."""
+    pytest.importorskip("torch")
+    d, _ = _measured_clip(tmp_path, convention)
+    ref, view, info = _measured_batch(d)
+    assert info["measured"] == ["photo.png"]
+    assert bool(ref["camera_valid"][0])
+    np.testing.assert_allclose(ref["cam_c2w"][0].numpy(), view["cam_c2w"][0, 0].numpy(), atol=1e-5)
+
+
+def test_measured_reference_same_in_both_conventions(tmp_path):
+    """The same physical camera, written in OpenCV or in OpenGL axes, gives the same reference camera."""
+    pytest.importorskip("torch")
+    shifted = np.eye(4)
+    shifted[:3, :3] = _rot(1, 30) @ _rot(0, -20)
+    shifted[:3, 3] = shifted[:3, :3] @ np.array([0.1, 0.0, 0.0]) + [0.3, -0.2, 1.0]  # 0.1 m along the camera's x
+    out = {}
+    for conv in ("opencv", "opengl"):
+        d, _ = _measured_clip(tmp_path, conv, ref_pose=shifted)
+        ref, _, _ = _measured_batch(d)
+        out[conv] = (ref["cam_K"][0].numpy(), ref["cam_c2w"][0].numpy())
+    np.testing.assert_allclose(out["opencv"][0], out["opengl"][0], atol=1e-4)
+    np.testing.assert_allclose(out["opencv"][1], out["opengl"][1], atol=1e-5)
+    np.testing.assert_allclose(out["opencv"][1][:3, 3], [0.1, 0.0, 0.0], atol=1e-5)  # relative to the clip camera
+
+
+def test_measured_reference_needs_a_posed_camera(tmp_path):
+    pytest.importorskip("torch")
+    d, _ = _measured_clip(tmp_path, "opencv", with_pose=False)
+    with pytest.raises(ValueError, match="no camera of this clip has a pose"):
+        _measured_batch(d)
+
+
+def test_measured_reference_needs_both_keys(tmp_path):
+    pytest.importorskip("torch")
+    d, _ = _measured_clip(tmp_path, "opencv", keys=("K",))
+    with pytest.raises(ValueError, match="give both 'K' and 'c2w'"):
+        _measured_batch(d)
+
+
+def test_check_measured_reference(tmp_path, capsys):
+    d, _ = _measured_clip(tmp_path, "opencv")
+    assert _check(str(d), sheet=False) == 0
+    assert "measured camera" in capsys.readouterr().out
+    # the photo's camera turned around (looking away from the scene): the convention note
+    away = np.eye(4)
+    away[:3, :3] = _rot(1, 30) @ _rot(0, -20) @ _rot(1, 180)
+    away[:3, 3] = [0.3, -0.2, 1.0]
+    d, _ = _measured_clip(tmp_path / "b", "opencv", ref_pose=away)
+    assert _check(str(d), sheet=False) == 0
+    assert "wrong axis convention" in capsys.readouterr().out
+    # a mirrored matrix is not a pose
+    refs = json.loads((d / "refs" / "refs.json").read_text())
+    refs["refs"][0]["c2w"] = np.diag([1.0, 1.0, -1.0, 1.0]).tolist()
+    (d / "refs" / "refs.json").write_text(json.dumps(refs))
+    assert _check(str(d), sheet=False) == 1
+    assert "must be a rotation" in capsys.readouterr().out

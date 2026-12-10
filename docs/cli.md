@@ -114,6 +114,12 @@ OK: 0 problem(s)
 | `reference F: mask 'M' not found` / `iid_map 'M' not found` | fix the path |
 | `reference F: camera_of 'C' is a moving camera (only a static camera can have an aligned photo; remove camera_of)` | remove `camera_of` and give the photo as `overview`, or set `"static": true` if the camera really is fixed |
 | `reference F: a camera_of photo must have the camera's aspect ratio (WxH vs WxH)` | crop the photo to the camera's aspect ratio (within 1 %) and field of view |
+| `reference F: give both 'K' and 'c2w' (...)` | a measured camera needs intrinsics and a pose ([references.md](references.md#photos-with-a-known-camera-k-c2w)) |
+| `reference F: 'K' must be a 3 x 3 matrix (9 numbers)` / `'c2w' must be a 4 x 4 matrix (16 numbers)` / `'K' and 'c2w' must be finite numbers` | fix the numbers |
+| `reference F: 'K' must be [[fx, s, cx], [0, fy, cy], [0, 0, 1]] with fx, fy > 0` | `K` is transposed or is not an intrinsics matrix |
+| `reference F: the last row of 'c2w' must be [0, 0, 0, 1]` | `c2w` is transposed, or is a 3 x 4 matrix padded the wrong way |
+| `reference F: the upper-left 3 x 3 block of 'c2w' must be a rotation (...)` | `c2w` is scaled or mirrored; a camera-to-world pose has a rotation with determinant +1 |
+| `reference F: K / c2w need at least one camera of this clip with cam_to_world (...)` | give the clip's camera poses, or remove `K` and `c2w` |
 
 ### `note` lines (read and decide)
 
@@ -130,13 +136,18 @@ OK: 0 problem(s)
 | `N references: only the first 8 are used (order them by usefulness)` | reorder or remove entries |
 | `reference F: no iid_map (the whole photo counts as unknown, id 255)` | add an id map to scene photos |
 | `reference F: camera_of 'C' is not a camera of this clip [...]; it is used as a scene overview` | fine when you render a subset of the cameras with a shared reference folder; otherwise fix the camera name, because the photo is not used as an aligned frame |
+| `reference F: measured camera (K, and c2w in the clip's convention 'C')` | the photo has a measured camera; confirm that `c2w` uses that convention |
+| `reference F: K / c2w are not used (camera_of makes the photo the aligned frame of camera 'C')` | the aligned frame wins; remove `K` and `c2w`, or `camera_of` |
+| `reference F: the principal point (X, Y) is far from the centre of the WxH photo; ...` | `K` is probably for another resolution: scale it with the photo |
+| `reference F: the point that camera 'C' sees at the centre of frame 0 is behind this photo's camera; ...` | `c2w` is probably in the other axis convention; run the projection test of [references.md](references.md#photos-with-a-known-camera-k-c2w) |
 | `objects without a reference (ids [...]): they are rendered from the scene photos only` | add close-ups for these object ids |
 | `reference ids [...] do not appear in the simulated frames that were checked` | a mislabelled reference, or an object that is not in this clip (object ids 10..254 only) |
 | `no check sheet (...)` | the sheet could not be drawn; the reason is in brackets |
 
 ### What the check does not cover
 
-- The axis convention of the camera poses. Run the projection test in [inputs.md](inputs.md#verify-the-camera).
+- The axis convention of the camera poses. Run the projection test in [inputs.md](inputs.md#verify-the-camera). For
+  `K` / `c2w` of reference photos there is only a rough test (a photo camera that faces away from the scene).
 - Depth and ids beyond a sample: the depth range is read from frame 0, the ids from about 8 frames.
 - Whether a `camera_of` photo is really pixel-aligned with its camera. Only the aspect ratio is tested; look at
   `check.jpg`.
@@ -168,7 +179,7 @@ folder where model files are cached, and the versions of `diffusers`, `transform
 and `av`. Exit code 0.
 
 ```text
-robotdlss 0.2.0, python 3.12.8
+robotdlss 0.2.1, python 3.12.8
 torch 2.13.0+cu129, cuda available True
 gpu NVIDIA H100 80GB HBM3, 79 GiB
 model files are cached under /home/me/.cache/huggingface/hub

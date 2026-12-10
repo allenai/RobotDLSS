@@ -102,9 +102,10 @@ One file, `refs/refs.json`, next to the photos. All paths are relative to the `r
 | `iid` | int | for `crop`, `isolated` | the id of that instance |
 | `iid_map` | str | recommended for `frame`, `overview` | uint8 PNG id map |
 | `camera_of` | str | optional, `frame` only | name of a static clip camera whose viewpoint the photo shares |
+| `K` | 3 x 3 list | optional, with `c2w` | intrinsics of the photo, in its pixels ([photos with a known camera](#photos-with-a-known-camera-k-c2w)) |
+| `c2w` | 4 x 4 list | optional, with `K` | camera-to-world pose of the photo, in the clip's world frame and axis convention |
 
-Other keys, such as `source` or `licence`, are allowed and are a good place for provenance. Do not add keys named `K`
-or `c2w`: per-reference camera parameters are not a supported input.
+Other keys, such as `source` or `licence`, are allowed and are a good place for provenance.
 
 Overview photos are treated as one group that shows the scene. Photos with the same `iid` are treated as views of
 one object.
@@ -142,6 +143,62 @@ After rendering, `render_info.json` lists the aligned frames that were used unde
 the current call is not an error: it is used as a plain scene overview and listed under
 `refs_without_their_camera` in `render_info.json` (`robotdlss check` prints a note). Keep one `refs/` folder per
 scene with the aligned photos of all static cameras, and render all cameras, or only some, with it.
+
+## Photos with a known camera (`K`, `c2w`)
+
+A photo whose intrinsics and pose are known in the clip's world can carry them: `K` and `c2w` in its `refs.json`
+entry. The photo then has a measured camera, and the model relates it to the clip's cameras by their ray geometry,
+not only by content and ids.
+
+Use it for a photo from a calibrated camera that is not a static camera of the clip:
+
+- the wrist camera, with its pose at the moment of the photo from the robot's forward kinematics and the hand-eye
+  calibration;
+- a calibrated camera that is not rendered in this clip;
+- a phone photo registered to the robot's frame, for example with a marker board.
+
+For a static camera of the clip, the aligned frame (`camera_of`) is stronger. An entry whose `camera_of` makes it an
+aligned frame ignores `K` and `c2w`.
+
+| key | format |
+|---|---|
+| `K` | 3 x 3, `[[fx, s, cx], [0, fy, cy], [0, 0, 1]]`, in pixels of the photo file as it is stored (upright; scale `K` with the photo when you resize it), with OpenCV's pixel convention: the centre of the top-left pixel is (0, 0), as `cv2.calibrateCamera` gives it. Any principal point and any aspect ratio |
+| `c2w` | 4 x 4 camera-to-world matrix in metres, in the world frame of the clip's `cam_to_world` and in the clip's axis `convention`: the same rules as `cam_to_world` ([inputs.md](inputs.md#cameras)) |
+
+Rules:
+
+- Give both keys or neither. They work with every `kind`.
+- At least one camera of the clip has `cam_to_world`: the photo's pose is given in that world.
+- The photo is a pinhole image: undistort it first.
+- A wrong pose is worse than none. When you are not sure of the calibration, leave `K` and `c2w` out; the photo is
+  then matched by content and ids. We have not measured the gain on real photos; the aligned frame stays the largest
+  single gain.
+
+Example: a wrist-camera photo, in a clip that declares `"opencv"`.
+
+```json
+{"file": "wrist_empty.png", "kind": "overview", "iid_map": "wrist_empty_iid.png",
+ "K": [[386.2, 0.0, 321.4], [0.0, 386.2, 238.9], [0.0, 0.0, 1.0]],
+ "c2w": [[0.0, -0.7071, 0.7071, 0.42], [-1.0, 0.0, 0.0, 0.0], [0.0, -0.7071, -0.7071, 0.61], [0.0, 0.0, 0.0, 1.0]]}
+```
+
+Verify `K` and `c2w` before rendering: project a world point whose position you know (the robot base, a marker) into
+the photo.
+
+```python
+import numpy as np
+
+K, c2w = np.array(entry["K"]), np.array(entry["c2w"])
+x, y, z = (np.linalg.inv(c2w) @ np.append(p_world, 1.0))[:3]
+if convention == "opengl":
+    y, z = -y, -z
+u, v = K[0, 0] * x / z + K[0, 1] * y / z + K[0, 2], K[1, 1] * y / z + K[1, 2]
+```
+
+Pass: `z > 0`, and `(u, v)` is on that point in the photo. `robotdlss check` validates both keys, prints
+`measured camera` for each such photo, and notes a principal point far from the photo's centre (`K` for another
+resolution) and a photo camera that faces away from the scene (the other axis convention). After rendering,
+`render_info.json` lists these photos under `measured`.
 
 ## References without real photos
 
@@ -195,6 +252,7 @@ References must not contradict each other. The model cannot resolve a conflict; 
       photo.
 - [ ] The robot has a reference with robot pixels labelled 1.
 - [ ] Every static camera has an aligned frame with `camera_of`, or you decided to do without.
+- [ ] `K` / `c2w` only from a calibration that passes the projection test, in the clip's convention.
 - [ ] Any background the simulator does not model is visible in a reference.
 - [ ] Ids in the references equal the ids in the simulated frames.
 - [ ] Masks and id maps are single-channel PNGs of the photo's size.

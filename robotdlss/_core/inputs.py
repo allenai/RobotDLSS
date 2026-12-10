@@ -144,7 +144,13 @@ def collate(sample: dict) -> dict:
 
 
 def build_batch(
-    views: list, refs_folder: str, short_side: int = 256, max_refs: int = 8, aligned: bool = True, infill: bool = True
+    views: list,
+    refs_folder: str,
+    short_side: int = 256,
+    max_refs: int = 8,
+    aligned: bool = True,
+    infill: bool = True,
+    convention: str = "opengl",
 ) -> tuple:
     """The public input path: the views of ONE sample + a reference folder -> (collated batch, times, info).
 
@@ -152,7 +158,8 @@ def build_batch(
     photos together), a whole-frame reference taken by a view's own STATIC camera (refs.json ``camera_of`` = the view's
     ``name``) is tagged as that view's aligned frame, and pixels without geometry and without an instance (depth
     invalid, id 255) are marked for in-fill from the references.  Each view is rendered at its own aspect ratio with the
-    given short side (a multiple of 16)."""
+    given short side (a multiple of 16).  ``convention``: axis convention of the refs.json ``c2w`` keys (the views'
+    ``c2w`` are already in OpenGL axes)."""
     import json
 
     buckets = []
@@ -166,6 +173,7 @@ def build_batch(
     packed, wins, natives, names, statics = [], [], [], [], []
     canon = None
     times = None
+    posed = any(v.get("c2w") is not None for v in views)  # reference photos with K / c2w need a world
     for i, v in enumerate(views):
         rgb = np.asarray(v["rgb"])
         T = len(rgb)
@@ -220,9 +228,11 @@ def build_batch(
                 if f.name != "refs.json" and f.is_file():
                     os.symlink(f.resolve(), Path(tmp) / f.name)
             (Path(tmp) / "refs.json").write_text(json.dumps({"refs": refs_json}))
-            items, _, records = IO.refs_from_json(Path(tmp), packed, wins, natives, names, statics, canon)
+            items, _, records = IO.refs_from_json(Path(tmp), packed, wins, natives, names, statics,
+                                                  canon if posed else None, convention)
     else:
-        items, _, records = IO.refs_from_json(Path(refs_folder), packed, wins, natives, names, statics, canon)
+        items, _, records = IO.refs_from_json(Path(refs_folder), packed, wins, natives, names, statics,
+                                              canon if posed else None, convention)
     keep = list(range(min(max_refs, len(items))))
     if len(records) != len(refs_json) or any(rec["name"] != r["file"] for rec, r in zip(records, refs_json)):
         raise RuntimeError("references: the records do not follow refs.json entry by entry")
@@ -259,6 +269,7 @@ def build_batch(
         buckets=[list(b) for b in buckets],
         refs_used=[records[i]["name"] for i in keep],
         aligned=tagged,
+        measured=[records[i]["name"] for i in keep if records[i]["camera"] == "measured"],
         refs_without_their_camera=stale,
         groups=groups,
         infill_share=holes,

@@ -23,7 +23,7 @@ for reference photos; this page is the short path for a new real scene.
 |---|---|---|---|
 | [1. Take photos](#1-take-photos) | yes, at least one | the appearance that the output copies | the user: phone and robot cameras |
 | [2. Label the photos](#2-label-the-photos-optional) | optional, recommended | each object and the robot take the look of the right thing | the agent, with a segmentation model; the user confirms |
-| [3. Calibrate a camera](#3-calibrate-a-camera-optional) | optional | the photo of that camera becomes its aligned frame, the largest single gain | the user calibrates; the agent sets up the simulated camera and checks the alignment |
+| [3. Calibrate a camera](#3-calibrate-a-camera-optional) | optional | the photo of that camera becomes its aligned frame, the largest single gain; other calibrated photos get a measured camera | the user calibrates; the agent sets up the simulated camera and checks the alignment |
 | [4. Check and render](#4-write-refsjson-check-and-render) | yes | the render | the agent |
 
 ## 1. Take photos
@@ -123,18 +123,24 @@ ask the user, or leave it unlabelled: no mask for it, and `255` (unknown) in an 
 
 ## 3. Calibrate a camera (optional)
 
-Camera parameters place the simulated camera where the real camera is, with the same field of view. A photo of the
-empty workspace from that real camera is then pixel-aligned with the simulated frames, and it becomes the camera's
-**aligned frame** (`"camera_of": "<camera name>"`). The aligned frame is the most valuable single reference: about
-2.5 dB PSNR in our tests, most of it in the background ([references.md](references.md#the-aligned-frame-camera_of)).
+Camera parameters connect a photo to the simulation, in two ways:
 
-The parameters go into the simulation, not into `refs.json`: they set the simulated camera's `cam_to_world` and
-`focal` ([inputs.md](inputs.md#cameras)). `refs.json` takes no `K` or `c2w` keys.
+- **A static camera of the clip** (the usual case). The parameters place the simulated camera where the real camera
+  is, with the same field of view: they set its `cam_to_world` and `focal` ([inputs.md](inputs.md#cameras)). A photo
+  of the empty workspace from that real camera is then pixel-aligned with the simulated frames, and it becomes the
+  camera's **aligned frame** (`"camera_of": "<camera name>"`). The aligned frame is the most valuable single
+  reference: about 2.5 dB PSNR in our tests, most of it in the background
+  ([references.md](references.md#the-aligned-frame-camera_of)).
+- **Any other calibrated photo**: a wrist-camera photo with its pose from the robot's forward kinematics, a calibrated
+  camera that is not rendered, a phone photo registered with a marker board. Its entry in `refs.json` carries `K`
+  (in the photo's pixels) and `c2w` (in the clip's world frame and axis convention), a **measured camera**
+  ([references.md](references.md#photos-with-a-known-camera-k-c2w)).
 
-**One camera is enough.** Calibrate the static camera that matters most, usually the main camera of the policy. Give
-the photos of the other cameras as `overview`. A wrist camera moves and cannot have an aligned frame in any case.
+**One camera is enough.** Calibrate the static camera that matters most, usually the main camera of the policy.
+Photos of uncalibrated cameras go in as `overview`, without camera parameters. A wrist camera moves and cannot have an
+aligned frame; with a known pose its photos can have a measured camera.
 
-Steps:
+Steps for the aligned frame:
 
 1. **Intrinsics.** Read them from the camera driver (most depth cameras report them) or calibrate with a
    checkerboard (OpenCV). Record the image size, `fx`, `fy`, `cx`, `cy` and the distortion coefficients.
@@ -147,10 +153,11 @@ Steps:
 4. **Check the alignment.** Draw the simulated instance outlines of frame 0 over the photo. Static objects must
    coincide (as a guide, mask overlap of 0.8 or more). If they do not, give the photo as `overview`.
 5. **Keep the numbers.** Save the calibration next to the photos, for example in `refs/cameras.json`. RobotDLSS does
-   not read that file; it keeps the calibration for the next scene setup.
+   not read that file; it keeps the calibration for the next scene setup, and it gives `K` and `c2w` for other photos
+   of a calibrated camera.
 
-Without calibration everything still works; there is no aligned frame. Never mark a photo from a roughly similar
-viewpoint as `camera_of`: a misaligned aligned frame is worse than none.
+Without calibration everything still works; there is no aligned frame and no measured camera. Never mark a photo from
+a roughly similar viewpoint as `camera_of`, and never guess `K` or `c2w`: a wrong camera is worse than none.
 
 ## 4. Write `refs.json`, check and render
 
@@ -168,8 +175,9 @@ objects, the robot and the room.
 ]}
 ```
 
-Without labels, drop the `iid_map` keys, and give close-ups without masks as `overview`. Order: aligned frames
-first, then scene views, then close-ups; entries after the eighth are ignored.
+Without labels, drop the `iid_map` keys, and give close-ups without masks as `overview`. A photo with a measured
+camera adds `"K"` and `"c2w"` to its entry ([example](references.md#photos-with-a-known-camera-k-c2w)). Order:
+aligned frames first, then scene views, then close-ups; entries after the eighth are ignored.
 
 Then:
 
@@ -180,14 +188,16 @@ robotdlss render my_clip --out out/my_clip --speed balanced                # the
 ```
 
 Look at `check.jpg` and the first PNGs before the full render. `render_info.json` lists the references that were used
-(`refs_used`) and the aligned frames (`aligned`). When the result looks wrong, see [tips.md](tips.md).
+(`refs_used`), the aligned frames (`aligned`) and the photos with a measured camera (`measured`). When the result
+looks wrong, see [tips.md](tips.md).
 
 ## Checklist
 
 - [ ] Photos of the empty workspace, the objects and the robot, under one lighting; phone photos stored upright.
 - [ ] 1 to 8 references, most useful first; 4 to 8 for renders you keep.
 - [ ] Labels, if any, use the simulated ids; the user confirmed the overlays; unclear instances left unlabelled.
-- [ ] `camera_of` only for a calibrated static camera whose alignment check passed.
+- [ ] `camera_of` only for a calibrated static camera whose alignment check passed; `K` / `c2w` only from a
+      calibration that passes the projection test.
 - [ ] `robotdlss check my_clip` prints `OK`, and `check.jpg` shows the outlines on the right things.
 - [ ] Tell the user which photo would improve the result most (often: an aligned frame, a robot close-up, or a
       close-up of an object that has none).

@@ -122,7 +122,8 @@ block and `t` the last column, in metres. The axis convention is declared once p
 | `"opencv"` (default) | +x right, +y down, +z forward (into the scene) | OpenCV, ROS optical frames, COLMAP |
 | `"opengl"` | +x right, +y up, the camera looks along -z | MuJoCo `cam_xpos` / `cam_xmat`, OpenGL, Blender, USD |
 
-The package converts internally. The world frame is arbitrary: only the relative poses between the cameras, and over
+The package converts internally. The same convention applies to the `c2w` of reference photos with a measured camera
+([references.md](references.md#photos-with-a-known-camera-k-c2w)). The world frame is arbitrary: only the relative poses between the cameras, and over
 time, matter. Consequences:
 
 - Several cameras: all poses must be in the same world frame.
