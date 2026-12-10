@@ -18,7 +18,7 @@ re-rendered dataset are on the Hugging Face Hub.
 
 ![Simulated input, reference photos and the RobotDLSS output](docs/assets/teaser.jpg)
 
-Paper (arXiv link: coming soon) | [Website](https://allenai.github.io/RobotDLSS) |
+[Paper](https://arxiv.org/abs/2612.14021) | [Website](https://allenai.github.io/RobotDLSS) |
 [Docs](docs/quickstart.md) |
 [Model](https://huggingface.co/allenai/RobotDLSS) |
 [Dataset](https://huggingface.co/datasets/allenai/RobotDLSS-MolmoSpaces)
@@ -212,11 +212,15 @@ Use the public API only. Names inside `robotdlss/_core/` may change without noti
 ## Citation
 
 ```bibtex
-@article{zhang2027robotdlss,
-  title  = {RobotDLSS: Sim-to-Real Rendering from Reference Images},
-  author = {Zhang, Xinyu and J{\"u}lg, Tobias and Shah, Naman and Argus, Max and Lee, Jason and Han, Winson and
-            Batra, Sumeet and Tripathi, Rohun and Duan, Jiafei and Fox, Dieter},
-  year   = {2027}
+@misc{zhang2026robotdlss,
+  title         = {RobotDLSS: Sim-to-Real Rendering from Reference Images},
+  author        = {Zhang, Xinyu and J{\"u}lg, Tobias and Shah, Naman and Argus, Max and Lee, Jason and Han, Winson and
+                   Batra, Sumeet and Tripathi, Rohun and Duan, Jiafei and Fox, Dieter},
+  year          = {2026},
+  eprint        = {2612.14021},
+  archivePrefix = {arXiv},
+  primaryClass  = {cs.RO},
+  url           = {https://arxiv.org/abs/2612.14021}
 }
 ```
 
