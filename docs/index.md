@@ -25,6 +25,7 @@ If you prefer to do it yourself, the [Quickstart](https://allenai.github.io/Robo
 | [Inputs: the clip folder and the View fields](https://allenai.github.io/RobotDLSS/docs/inputs.md) | The clip folder, the View fields, export recipes for simulators |
 | [Reference photos](https://allenai.github.io/RobotDLSS/docs/references.md) | Taking, labelling and listing reference photos |
 | [A new real scene](https://allenai.github.io/RobotDLSS/docs/new-scene.md) | A new real workspace: phone and robot-camera photos, masks, calibration |
+| [Example scenes](https://allenai.github.io/RobotDLSS/docs/examples.md) | Example scenes to copy: bimanual with wrist cameras, humanoid, deformable rope |
 | [Tips and failure modes](https://allenai.github.io/RobotDLSS/docs/tips.md) | Failure modes by impact, resolution, batch rendering |
 | [Python API](https://allenai.github.io/RobotDLSS/docs/python-api.md) | Every public function and parameter |
 | [Command line](https://allenai.github.io/RobotDLSS/docs/cli.md) | robotdlss render, check and info |

@@ -1,0 +1,237 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Example scenes · RobotDLSS docs</title>
+<meta name="description" content="After this page you can download ready-made clip folders of three robots from our project page, render them, and copy their setup for a similar robot of your own.">
+<meta name="color-scheme" content="light dark">
+<link rel="icon" href="../../static/img/favicon.ico?v=804000a5" sizes="48x48">
+<link rel="icon" href="../../static/img/favicon.svg?v=491abe92" type="image/svg+xml">
+<link rel="apple-touch-icon" href="../../static/img/apple-touch-icon.png?v=ebcd37d4">
+<script>try{var t=localStorage.getItem('rd-theme');if(t==='light'||t==='dark')document.documentElement.dataset.theme=t}catch(e){}</script>
+<link rel="stylesheet" href="../../static/css/site.css?v=c4ceae40">
+<link rel="alternate" type="text/markdown" href="../examples.md" title="This page as Markdown">
+</head>
+<body class="is-docs">
+<a class="skip" href="#main">Skip to content</a>
+<header class="nav">
+  <div class="nav-in">
+    <a class="brand" href="../../" aria-label="RobotDLSS home">
+      <img class="brand-mark" src="../../static/img/logo_mark.svg?v=491abe92" width="26" height="26" alt="">
+      <span>Robot<span class="brand-dlss">DLSS</span></span>
+    </a>
+    <nav aria-label="Main">
+      <a class="nav-opt" href="../../#showcase">Showcase</a>
+      <a class="nav-opt" href="../../#applications">Applications</a>
+      <a href="../../docs/" aria-current="true">Docs</a>
+      <a href="https://github.com/allenai/RobotDLSS" rel="noopener">Code</a>
+    </nav>
+    <button type="button" class="theme" data-theme-toggle aria-label="Switch theme">
+      <svg class="i-sun" viewBox="0 0 24 24" width="18" height="18" aria-hidden="true"><circle cx="12" cy="12" r="4.2" fill="none" stroke="currentColor" stroke-width="1.8"/><path d="M12 2.5v2.5M12 19v2.5M2.5 12H5M19 12h2.5M5.3 5.3l1.8 1.8M16.9 16.9l1.8 1.8M5.3 18.7l1.8-1.8M16.9 7.1l1.8-1.8" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/></svg>
+      <svg class="i-moon" viewBox="0 0 24 24" width="18" height="18" aria-hidden="true"><path d="M20 14.2A8 8 0 0 1 9.8 4a8 8 0 1 0 10.2 10.2z" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"/></svg>
+    </button>
+  </div>
+</header>
+<main id="main">
+<div class="docs">
+  <aside class="docs-side">
+    <details class="docs-menu" open>
+      <summary>Documentation</summary>
+      <nav aria-label="Documentation">
+        <ul>
+          <li><a href="../">Documentation</a></li>
+          <li><a href="../quickstart/">Quickstart</a></li>
+          <li><a href="../inputs/">Inputs: the clip folder and the View fields</a></li>
+          <li><a href="../references/">Reference photos</a></li>
+          <li><a href="../new-scene/">A new real scene</a></li>
+          <li><a href="../examples/" aria-current="page">Example scenes</a></li>
+          <li><a href="../tips/">Tips and failure modes</a></li>
+          <li><a href="../python-api/">Python API</a></li>
+          <li><a href="../cli/">Command line</a></li>
+          <li><a href="../data/">The RobotDLSS-MolmoSpaces dataset</a></li>
+          <li><a href="../rerender/">Re-render a MuJoCo dataset</a></li>
+          <li><a href="../troubleshooting/">Troubleshooting</a></li>
+        </ul>
+        <p class="docs-side-foot"><a href="../../llms.txt">llms.txt</a> · <a href="../../llms-full.txt">llms-full.txt</a></p>
+      </nav>
+    </details>
+  </aside>
+
+  <article class="docs-main">
+    <div class="docs-tools">
+      <button type="button" class="tool" data-copy-md="../examples.md">Copy page as Markdown</button>
+      <a class="tool" href="../examples.md">View as Markdown</a>
+    </div>
+    <h1>Example scenes</h1>
+    <div class="prose">
+<p>After this page you can download ready-made clip folders of three robots from our project page, render them, and copy
+their setup for a similar robot of your own.</p>
+<p>Each example is a complete clip folder: simulated frames with depth, instance ids and camera poses, the reference
+pictures with their labels in <code>refs/refs.json</code>, and a <code>README.md</code> that explains how the frames were made and why each
+reference was chosen. They are the inputs behind three demos on the <a href="https://allenai.github.io/RobotDLSS">project page</a>,
+rendered again with the public package and weights. Start from the example closest to your setup, read its README,
+then replace its frames and pictures with yours.</p>
+<div class="table-wrap"><table>
+<thead>
+<tr>
+<th>example</th>
+<th>robot and cameras</th>
+<th>what it shows</th>
+<th>download</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><a href="https://github.com/allenai/RobotDLSS/blob/main/examples/README.md"><code>lab_clip</code></a></td>
+<td>Franka FR3 in our lab; <code>front</code>, <code>side</code> static, <code>gripper</code> moving; 32 frames</td>
+<td>the basics: aligned photos for both static cameras, close-ups of every object</td>
+<td>27 MiB</td>
+</tr>
+<tr>
+<td><a href="#duobench-bimanual-fr3-duo-three-cameras"><code>duobench</code></a></td>
+<td>bimanual FR3 Duo; <code>head</code> static, <code>left_wrist</code>, <code>right_wrist</code> moving; 265 frames</td>
+<td>several cameras, two of them moving, in one call; references from the robot's own cameras taken during other tasks; the room as in-fill</td>
+<td>206 MiB</td>
+</tr>
+<tr>
+<td><a href="#g1-unitree-g1-humanoid-head-camera"><code>g1</code></a></td>
+<td>Unitree G1 humanoid with Dex3 hands; <code>head</code> static; 281 frames</td>
+<td>a humanoid; an aligned frame from another episode of a public dataset; close-ups cut from dataset frames</td>
+<td>103 MiB</td>
+</tr>
+<tr>
+<td><a href="#aloha_rope-aloha-with-a-deformable-rope"><code>aloha_rope</code></a></td>
+<td>ALOHA, two ViperX arms; overhead <code>cam_high</code>; 212 frames</td>
+<td>a deformable object; an object reference from a photo of another rope, masked by colour</td>
+<td>56 MiB</td>
+</tr>
+</tbody>
+</table></div>
+<p>All four come from the model repository on the Hugging Face Hub and unpack into <code>examples/&lt;name&gt;/</code>:</p>
+<pre><code class="language-bash">hf download allenai/RobotDLSS examples/duobench.tar --local-dir .     # or g1.tar, aloha_rope.tar, lab_clip.tar
+tar xf examples/duobench.tar -C examples/
+robotdlss check examples/duobench                                      # no GPU; writes examples/duobench/check.jpg
+robotdlss render examples/duobench --out out/duobench --speed balanced --short-side 384
+</code></pre>
+<p><code>check</code> validates the folder and draws the instance outlines of frame 0 and of every reference into <code>check.jpg</code>.
+<code>render</code> needs one NVIDIA GPU (<a href="../quickstart/">quickstart.md</a>); at short side 384 with speed <code>balanced</code>, one B200
+rendered <code>duobench</code> (3 cameras x 265 frames) in about 4 minutes and each of the others in about 1.5 minutes.
+The images below are frames of these renders. The frames are JPEG (<code>rgb/*.jpg</code>) to keep the
+downloads small; your own clips can use PNG.</p>
+<p>The examples differ from the project-page videos in two ways: they are rendered by the public package at the
+resolution you choose (the project-page videos were rendered at short side 640 by our research code), and the
+<code>aloha_rope</code> rope reference is a different photo (the project page used a ShareAlike-licensed one).</p>
+<h2 id="duobench-bimanual-fr3-duo-three-cameras">duobench: bimanual FR3 Duo, three cameras <a class="header-anchor" href="#duobench-bimanual-fr3-duo-three-cameras">#</a></h2>
+<p>A bimanual Franka FR3 Duo lifts two cups, pours marbles from one into the other and puts both back. The episode is a
+teleoperated simulation episode of the <a href="https://arxiv.org/abs/2606.11901">DuoBench</a> task <code>pour_marbles</code>, replayed in
+DuoBench's MuJoCo scene and rendered at 896 x 512 for three cameras: the static <code>head</code> camera and the two wrist
+cameras, which move with the grippers and so have one pose per frame. All three are rendered in one call, so they
+agree on colours and textures.</p>
+<p><img src="https://raw.githubusercontent.com/allenai/RobotDLSS/main/docs/assets/examples/duobench.jpg" alt="duobench: simulated frame (left) and RobotDLSS output (right) of the head camera, left wrist and right wrist" /></p>
+<p>What to copy from it:</p>
+<ul>
+<li><strong>Several cameras, some moving.</strong> One <code>cameras/&lt;name&gt;/</code> folder per camera, <code>&quot;static&quot;: false</code> for the wrist
+cameras, <code>cam_to_world.npy</code> of shape <code>(T, 4, 4)</code> for each, all in one world frame. The poses come straight from
+MuJoCo (<code>cam_xpos</code>, <code>cam_xmat</code>), so <code>clip.json</code> declares <code>&quot;convention&quot;: &quot;opengl&quot;</code>.</li>
+<li><strong>The room as in-fill.</strong> The simulation models only the table and the frame around it. The checker floor, sky and
+curtains of the scene were removed from the render: those pixels have no depth, id 255 and grey colour, and the
+model paints the real lab into them from the references.</li>
+<li><strong>References from the robot's own cameras, taken during other tasks.</strong> No real episode of this task exists, so the
+six references are real pictures from episodes of other tasks in the same lab: one head picture with a nearly empty
+table as the head camera's aligned frame (<code>camera_of: head</code>), two more head pictures and one picture per wrist
+camera as overviews, and a crop of both arms (<code>iid: 1</code>). Objects of the other tasks are labelled 255 in the id
+maps, so the model does not take them for parts of this scene.</li>
+<li><strong>Objects without a reference.</strong> No picture shows the cups or the marbles; <code>check</code> notes it, and they are rendered
+from their simulated colours. With real objects, add one close-up per object.</li>
+</ul>
+<h2 id="g1-unitree-g1-humanoid-head-camera">g1: Unitree G1 humanoid, head camera <a class="header-anchor" href="#g1-unitree-g1-humanoid-head-camera">#</a></h2>
+<p>A Unitree G1 with Dex3 hands puts a slice of bread into a toaster. The episode is a replay of episode 225 of the
+public <a href="https://huggingface.co/datasets/unitreerobotics/G1_Dex3_ToastedBread_Dataset">G1_Dex3_ToastedBread_Dataset</a>
+in MuJoCo: the toaster, tray and slice were modelled from the recording, and the head camera's focal length and
+mounting were fitted to the real head camera. One static head camera, 672 x 512.</p>
+<p><img src="https://raw.githubusercontent.com/allenai/RobotDLSS/main/docs/assets/examples/g1.jpg" alt="g1: simulated frame (left) and RobotDLSS output (right)" /></p>
+<p>What to copy from it:</p>
+<ul>
+<li><strong>An aligned frame from another episode.</strong> The dataset's head camera never moves, so the first frame of another
+episode (240) is the head camera's aligned frame (<code>camera_of: head</code>). The real 640 x 480 frames were cropped to
+630 x 480 to match the simulated camera's field of view and aspect: <code>check</code> refuses a <code>camera_of</code> photo of
+another aspect. A second head frame (<code>frame</code> without <code>camera_of</code>, because its table edge is 21 px off) and a
+wrist-camera frame (<code>overview</code>) add the room and the hands at other moments.</li>
+<li><strong>Close-ups cut from dataset frames.</strong> The robot's arm and hand, the toaster, the tray and the bread are crops of
+the same dataset frames, each with a mask and its id (<code>1</code>, <code>10</code>, <code>11</code>, <code>13</code>).</li>
+<li><strong>A product-style photo of the robot.</strong> A public-domain photo of a G1 (CC0, Wikimedia Commons) adds the robot's
+materials. It is labelled <code>crop</code>, not <code>isolated</code>, because its background is a room, not a plain ground.</li>
+<li>The id maps of the whole-scene frames mark everything as 255: the objects of the other episodes are elsewhere, and
+the labels come from the crops. Labelling the robot 1 and the table 0 in those maps would be the next improvement.</li>
+</ul>
+<h2 id="aloha_rope-aloha-with-a-deformable-rope">aloha_rope: ALOHA with a deformable rope <a class="header-anchor" href="#aloha_rope-aloha-with-a-deformable-rope">#</a></h2>
+<p>Two ViperX arms of an ALOHA station handle a rope modelled as a chain of 40 capsules (MuJoCo Menagerie's ALOHA
+model). The overhead camera <code>cam_high</code> was fitted to the real camera of the public
+<a href="https://huggingface.co/datasets/lerobot/aloha_static_thread_velcro">aloha_static_thread_velcro</a> dataset; 896 x 512,
+212 frames.</p>
+<p><img src="https://raw.githubusercontent.com/allenai/RobotDLSS/main/docs/assets/examples/aloha_rope.jpg" alt="aloha_rope: simulated frame (left) and RobotDLSS output (right), last frame" /></p>
+<p>What to copy from it:</p>
+<ul>
+<li><strong>A deformable object.</strong> Depth and ids come from the simulated rope like for any rigid object (id 10); nothing
+else is needed.</li>
+<li><strong>Two real frames of the overhead camera</strong> (from the dataset, at 0.5 s and 3.0 s) as <code>frame</code> references and a crop
+of the arms (<code>iid: 1</code>). The fitted camera is not pixel-aligned with the real one, so they are not <code>camera_of</code>.</li>
+<li><strong>An object reference that the real scene does not contain.</strong> The dataset has no rope, so the rope's look comes
+from a photo of a blue rope (CC BY 4.0, Wikimedia Commons), cut out by colour (HSV threshold, morphology, largest
+component) and labelled <code>crop</code>, <code>iid: 10</code>. The simulated rope was coloured close to that blue, so the input and the
+reference agree. The photo shows a coiled rope; the model takes its colour and texture, not its shape.</li>
+</ul>
+<h2 id="turn-an-example-into-your-own-clip">Turn an example into your own clip <a class="header-anchor" href="#turn-an-example-into-your-own-clip">#</a></h2>
+<ol>
+<li>Export your simulator's frames with depth, ids and poses (<a href="../inputs/">inputs.md</a>; MuJoCo:
+<a href="https://github.com/allenai/RobotDLSS/blob/main/examples/export_mujoco.py"><code>examples/export_mujoco.py</code></a>). Keep the example's ids: 0 background, 1 robot,
+10-254 objects, 255 for what the simulation does not model.</li>
+<li>Take or pick the references the same way the example did (<a href="../references/">references.md</a>; a new real workspace:
+<a href="../new-scene/">new-scene.md</a>), and write <code>refs.json</code> like the example's.</li>
+<li><code>robotdlss check</code>, look at <code>check.jpg</code>, then render.</li>
+</ol>
+<p>Sources and licences are listed in each example's <code>README.md</code> and in the <code>licence</code> and <code>source</code> fields of its
+<code>refs.json</code>: DuoBench data and assets Apache-2.0; G1_Dex3_ToastedBread_Dataset Apache-2.0; aloha_static_thread_velcro
+Apache-2.0; robot models from MuJoCo Menagerie (Apache-2.0, G1 BSD-3-Clause); the G1 photo CC0; the rope photo
+CC BY 4.0 (&quot;Rope 20221203 102029.jpg&quot; by Ka23 13, cropped, resized and masked).</p>
+
+    </div>
+    <nav class="docs-pager" aria-label="Previous and next page">
+<a class="prev" href="../new-scene/"><span>Previous</span>A new real scene</a><a class="next" href="../tips/"><span>Next</span>Tips and failure modes</a>    </nav>
+  </article>
+
+  <aside class="docs-toc" aria-label="On this page">
+    <p>On this page</p>
+    <ul>
+      <li><a href="#duobench-bimanual-fr3-duo-three-cameras">duobench: bimanual FR3 Duo, three cameras</a>
+      </li>
+      <li><a href="#g1-unitree-g1-humanoid-head-camera">g1: Unitree G1 humanoid, head camera</a>
+      </li>
+      <li><a href="#aloha_rope-aloha-with-a-deformable-rope">aloha_rope: ALOHA with a deformable rope</a>
+      </li>
+      <li><a href="#turn-an-example-into-your-own-clip">Turn an example into your own clip</a>
+      </li>
+    </ul>
+  </aside>
+</div>
+</main>
+<footer class="foot">
+  <div class="foot-in">
+    <p class="foot-links">
+      <a href="../../docs/">Docs</a>
+      <a href="https://github.com/allenai/RobotDLSS" rel="noopener">Code</a>
+      <a href="https://huggingface.co/allenai/RobotDLSS" rel="noopener">Model</a>
+      <a href="https://huggingface.co/datasets/allenai/RobotDLSS-MolmoSpaces" rel="noopener">Data</a>
+      <a href="../../llms.txt">llms.txt</a>
+    </p>
+    <p>DLSS is a trademark of NVIDIA Corporation. This project is not affiliated with or endorsed by NVIDIA.</p>
+  </div>
+</footer>
+<script src="../../static/js/site.js?v=f3ce6ebd" defer></script>
+<script>
+  /* the docs menu is a <details>: open on wide screens, collapsed on phones */
+  (function () { var d = document.querySelector('.docs-menu'); if (d && window.matchMedia('(max-width: 900px)').matches) d.removeAttribute('open'); })();
+</script>
+</body>
+</html>
