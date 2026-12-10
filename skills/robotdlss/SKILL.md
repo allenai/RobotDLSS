@@ -11,7 +11,8 @@ layout. Package `robotdlss`; command `robotdlss` (same as `python -m robotdlss`)
 
 Docs are in the RobotDLSS repository under `docs/` (index: `docs/llms.txt`). Read the page named in each step when
 you need detail. Install and the example clip (`examples/lab_clip`, downloaded from the model repository):
-`docs/quickstart.md`. Do not invent functions or flags: the whole API is in `docs/python-api.md` and `docs/cli.md`.
+`docs/quickstart.md`. Example scenes to copy (bimanual with moving wrist cameras, humanoid, deformable rope; each
+with its references and the reasons for them): `docs/examples.md`. Do not invent functions or flags: the whole API is in `docs/python-api.md` and `docs/cli.md`.
 
 ## Rules
 

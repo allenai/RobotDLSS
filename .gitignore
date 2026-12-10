@@ -8,3 +8,6 @@ out/
 *.mp4
 !docs/**/*.mp4
 check.jpg
+# example clips downloaded from the model repository (docs/examples.md)
+examples/*.tar
+examples/*/

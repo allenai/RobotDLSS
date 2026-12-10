@@ -5,6 +5,7 @@ After this page you can run the example scripts and adapt the MuJoCo exporter to
 | file | what it does | needs a GPU |
 |---|---|---|
 | `lab_clip/` | a small clip folder with references, ready to render; downloaded, not in git (below) | |
+| `duobench/`, `g1/`, `aloha_rope/` | larger example scenes (bimanual with wrist cameras, humanoid, deformable rope), downloaded the same way; see [docs/examples.md](../docs/examples.md) | |
 | [`render_clip.py`](render_clip.py) | renders one or more clip folders from Python and writes videos | yes |
 | [`render_arrays.py`](render_arrays.py) | renders from numpy arrays with `View`, without writing a clip folder | yes |
 | [`export_mujoco.py`](export_mujoco.py) | exports a MuJoCo model + qpos trajectory to a clip folder | no |

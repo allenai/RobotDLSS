@@ -8,6 +8,9 @@ the target scene. This repository holds the inference package `robotdlss`, its d
   [docs/inputs.md](docs/inputs.md) and [docs/references.md](docs/references.md).
 - A new real workspace from a few phone and robot-camera photos, with optional masks and camera calibration:
   [docs/new-scene.md](docs/new-scene.md).
+- Ready-made example scenes to copy (bimanual FR3 Duo with two moving wrist cameras, Unitree G1 humanoid, ALOHA with
+  a deformable rope), each with its references, labels and the reason for every choice:
+  [docs/examples.md](docs/examples.md). Start from the one closest to the user's robot.
 - A whole MuJoCo dataset: [docs/rerender.md](docs/rerender.md).
 - The condensed workflow is the Claude Code skill [skills/robotdlss/SKILL.md](skills/robotdlss/SKILL.md). To use it in
   another project, copy the folder to `.claude/skills/robotdlss/` there.

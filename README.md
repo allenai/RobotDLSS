@@ -147,6 +147,7 @@ machines. See [docs/rerender.md](docs/rerender.md).
 | [docs/inputs.md](docs/inputs.md) | the clip folder, the `View` fields, export recipes for MuJoCo, Isaac Lab, ManiSkill |
 | [docs/references.md](docs/references.md) | taking, labelling and listing reference photos (`refs.json`) |
 | [docs/new-scene.md](docs/new-scene.md) | a new real workspace from a few phone and robot-camera photos; optional masks and camera calibration |
+| [docs/examples.md](docs/examples.md) | example scenes to download and copy: bimanual FR3 Duo with wrist cameras, Unitree G1 humanoid, ALOHA rope |
 | [docs/tips.md](docs/tips.md) | failure modes ordered by impact, throughput rules, long clips and the long-term memory, limits of the model |
 | [docs/python-api.md](docs/python-api.md) | every public function and parameter |
 | [docs/cli.md](docs/cli.md) | `robotdlss render`, `check`, `info` |
