@@ -24,5 +24,4 @@ Every documentation page is also served as raw Markdown: add `.md` to its URL (`
 - [Code](https://github.com/allenai/RobotDLSS): inference code and the `robotdlss` command line tool
 - [Model](https://huggingface.co/allenai/RobotDLSS): the released weights
 - [Data](https://huggingface.co/datasets/allenai/RobotDLSS-MolmoSpaces): the MolmoSpaces episodes re-rendered with RobotDLSS
-- [RobotDLSS-RT](https://github.com/hyf3513OneGO/RobotDLSS-RT): by Yifei Huang, a distilled model that renders in real time: over 80 FPS at 512 x 512 on a single RTX 4090, much faster and more efficient. A separate project with its own package and weights, for live use inside a running simulator.
 - [All docs in one file](https://allenai.github.io/RobotDLSS/llms-full.txt): every page above, concatenated
