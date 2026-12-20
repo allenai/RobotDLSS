@@ -12,8 +12,6 @@ the target scene. This repository holds the inference package `robotdlss`, its d
   a deformable rope), each with its references, labels and the reason for every choice:
   [docs/examples.md](docs/examples.md). Start from the one closest to the user's robot.
 - A whole MuJoCo dataset: [docs/rerender.md](docs/rerender.md).
-- Live rendering inside a running simulator: [RobotDLSS-RT](https://github.com/hyf3513OneGO/RobotDLSS-RT) by Yifei Huang, a distilled model that renders
-  in real time (over 80 FPS at 512 x 512 on one RTX 4090). It is a separate project with its own package and weights.
 - The condensed workflow is the Claude Code skill [skills/robotdlss/SKILL.md](skills/robotdlss/SKILL.md). To use it in
   another project, copy the folder to `.claude/skills/robotdlss/` there.
 - Do not invent functions or flags: the whole API is in [docs/python-api.md](docs/python-api.md) and

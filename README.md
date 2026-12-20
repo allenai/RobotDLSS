@@ -6,8 +6,6 @@
 
 # Sim-to-Real Rendering from Reference Images
 
-> **New: [RobotDLSS-RT](https://github.com/hyf3513OneGO/RobotDLSS-RT)**, a distilled model that renders in real time: over 80 FPS at 512 x 512 on a single RTX 4090, much faster and more efficient. Thanks to [Yifei Huang](https://yifei-h.github.io/).
-
 RobotDLSS turns a simulated robot video into photorealistic frames that are pixel-aligned with the simulation.
 Inputs: the simulator's RGB (plus optional depth, instance ids and camera poses) and 1 to 8 reference photos of the
 target scene, robot and objects.
