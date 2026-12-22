@@ -4,7 +4,7 @@ build-backend = "setuptools.build_meta"
 
 [project]
 name = "robotdlss"
-version = "0.2.1"
+version = "0.3.0"
 description = "RobotDLSS: sim-to-real rendering from reference images (inference)"
 readme = "README.md"
 requires-python = ">=3.10"
@@ -25,6 +25,7 @@ dependencies = [
 [project.optional-dependencies]
 video = ["av>=12"]
 rerender = ["av>=12", "h5py>=3.10"]
+tensorrt = ["tensorrt-cu12>=10.13", "onnx>=1.16"]
 dev = ["pytest>=8", "ruff>=0.6"]
 
 [project.scripts]

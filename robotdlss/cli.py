@@ -1,6 +1,7 @@
 """Command line:  robotdlss render | check | info
 
     robotdlss render my_clip --out out/            render a clip folder (docs/inputs.md) to out/<camera>.mp4
+    robotdlss render my_clip --out out/ --variant distilled-30     the same with a distilled model
     robotdlss check  my_clip                       validate a clip folder without a GPU; writes my_clip/check.jpg
     robotdlss info                                 versions, GPU, the Hugging Face cache folder
 """
@@ -263,6 +264,8 @@ def main(argv=None) -> int:
                    "first and the previous frame)")
     r.add_argument("--max-frames", type=int, default=0)
     r.add_argument("--png", action="store_true", help="write PNG frames instead of mp4")
+    r.add_argument("--variant", default="full", choices=["full", "distilled-30", "distilled-50", "distilled-100"],
+                   help="the full model, or a smaller distilled model (one camera at a time, frame by frame)")
     r.add_argument("--model", default=None, help="local folder or Hub id of the RobotDLSS weights")
     r.add_argument("--flux", default=None, help="local folder or Hub id of FLUX.2 [klein] 4B")
     r.add_argument("--revision", default=None, help="revision of the weights repository")
@@ -291,12 +294,15 @@ def main(argv=None) -> int:
         print("[robotdlss] speed fast: the first clip of a new picture size compiles for a few minutes "
               "(use --speed balanced for a quick test)")
     model = RobotDLSS.from_pretrained(a.model or hub.MODEL_REPO, a.flux or hub.FLUX_REPO, device=a.device, speed=a.speed,
-                                      revision=a.revision)
+                                      revision=a.revision, variant=a.variant)
     res, info = model.render_clip(a.clip, a.out, max_frames=a.max_frames, video=not a.png, short_side=a.short_side,
                                   temporal=not a.per_frame, memory=not a.no_memory, max_refs=a.max_refs,
                                   infill=not a.no_infill,
-                                  aligned=not a.no_aligned, reanchor_every_s=a.reanchor_every_s, pad_to=a.pad_to)
+                                  aligned=not a.no_aligned, pad_to=a.pad_to,
+                                  reanchor_every_s=a.reanchor_every_s if a.variant == "full" else None)
     shapes = {k: list(v.shape) for k, v in res.items()}
+    if a.variant != "full" and a.reanchor_every_s is not None:
+        print("[robotdlss] note: --reanchor-every-s is not used by the distilled models")
     print(f"[robotdlss] wrote {a.out}: {shapes}, {info['ms_per_camera_frame']} ms per camera-frame "
           f"(includes warm-up on the first clip)")
     return 0
