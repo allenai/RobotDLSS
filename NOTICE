@@ -3,11 +3,15 @@ Copyright (c) the RobotDLSS authors.
 
 Third-party components
 
-* FLUX.2 [klein] 4B (Black Forest Labs), Apache License 2.0.  The rendering head is a LoRA fine-tune of its transformer;
-  the frozen transformer and VAE weights are downloaded from the model's own repository
-  (https://huggingface.co/black-forest-labs/FLUX.2-klein-4B) and are not redistributed here.
+* FLUX.2 [klein] 4B (Black Forest Labs), Apache License 2.0.  The rendering head of the full model is a LoRA
+  fine-tune of its transformer; the frozen transformer and VAE weights are downloaded from the model's own repository
+  (https://huggingface.co/black-forest-labs/FLUX.2-klein-4B) and are not redistributed here.  The distilled models
+  (subfolders distilled-30/, distilled-50/, distilled-100/ of the model repository) contain modified FLUX.2 [klein]
+  weights: rendering blocks pruned from its transformer with the LoRA merged, and decoders initialised from its VAE
+  decoder, then trained further.
 * DINOv3 ViT-L/16 (Meta Platforms, Inc.), DINOv3 License.  The released RobotDLSS weights contain a fine-tuned copy of
-  this backbone; that part of the weights is a derivative work and is subject to the DINOv3 License
+  this backbone (the distilled models: a subset of its layers); that part of the weights is a derivative work and is
+  subject to the DINOv3 License
   (https://github.com/facebookresearch/dinov3/blob/main/LICENSE.md).
 * Python dependencies (PyTorch, diffusers, transformers, peft, safetensors, huggingface_hub, NumPy, OpenCV and others):
   not redistributed here; THIRD_PARTY_NOTICES.md lists them with their licenses and notices.

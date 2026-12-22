@@ -11,6 +11,8 @@ Inputs: the simulator's RGB (plus optional depth, instance ids and camera poses)
 target scene, robot and objects.
 One forward step per frame: about 12 FPS for streamed video of one camera at 448 x 256 on one H100, with a long-term
 memory that keeps long videos consistent.
+Three smaller distilled models stream one camera frame by frame at about 30, 50 and 100 frames per second (512 x 512,
+one L40S), for closed-loop use, with lower fidelity than the full model.
 Uses: turning simulated demonstrations into realistic training data for robot policies, and evaluating real-robot
 policies in simulation.
 This repository holds the inference code and a workflow that re-renders whole MuJoCo datasets. The weights and a
@@ -132,6 +134,34 @@ second or after a large camera move, up to 32), and every frame reads it. Static
 back to keep their look over long videos. Render a long episode in one `render` call: the memory lives for one call.
 See [docs/tips.md](docs/tips.md#long-clips).
 
+## Distilled models
+
+Three smaller models were distilled from the full model: `distilled-30`, `distilled-50` and `distilled-100`. They take
+the same inputs and keep the reference reading, the temporal context and the long-term memory, but render one camera
+at a time and need depth and camera poses for every frame. They are fast enough to run inside a simulation loop;
+their frames are less detailed than the full model's.
+
+| model | L40S, 512 x 512 | H100, 512 x 512 | quality vs the full model |
+|---|---|---|---|
+| full model | 3.2 FPS | 6.9 FPS | reference |
+| `distilled-30` | [pending] | [pending] | [final numbers pending] |
+| `distilled-50` | [pending] | [pending] | [final numbers pending] |
+| `distilled-100` | [pending] | [pending] | [final numbers pending] |
+
+One camera, frame by frame, inputs and outputs on the GPU, speed `fast`, long-term memory on.
+
+```bash
+robotdlss render examples/lab_clip --out out/lab_clip_d30 --variant distilled-30
+```
+
+```python
+model = RobotDLSS.from_pretrained(variant="distilled-30")
+stream = model.open_stream(references="my_scene/refs", focal=fx, convention="opencv")
+frame = stream.step(rgb, depth, ids, cam_to_world)       # one frame in, one frame out
+```
+
+See [docs/distilled.md](docs/distilled.md) for the quality comparison, speed settings and the frame-by-frame API.
+
 ## Re-render a dataset
 
 `rerender/` re-renders a whole MuJoCo dataset in the MolmoSpaces layout: it replays the recorded states for depth
@@ -149,6 +179,7 @@ machines. See [docs/rerender.md](docs/rerender.md).
 | [docs/new-scene.md](docs/new-scene.md) | a new real workspace from a few phone and robot-camera photos; optional masks and camera calibration |
 | [docs/examples.md](docs/examples.md) | example scenes to download and copy: bimanual FR3 Duo with wrist cameras, Unitree G1 humanoid, ALOHA rope |
 | [docs/tips.md](docs/tips.md) | failure modes ordered by impact, throughput rules, long clips and the long-term memory, limits of the model |
+| [docs/distilled.md](docs/distilled.md) | the distilled models: quality, speed, frame-by-frame rendering inside a control loop |
 | [docs/python-api.md](docs/python-api.md) | every public function and parameter |
 | [docs/cli.md](docs/cli.md) | `robotdlss render`, `check`, `info` |
 | [docs/rerender.md](docs/rerender.md) | re-rendering a whole MuJoCo dataset (MolmoSpaces layout) on one or many GPUs |
@@ -160,7 +191,7 @@ machines. See [docs/rerender.md](docs/rerender.md).
 
 | item | requirement |
 |---|---|
-| GPU | one NVIDIA GPU; about 17 GiB of GPU memory for one camera at 448 x 256; a 24 GB card or larger recommended |
+| GPU | one NVIDIA GPU; about 17 GiB of GPU memory for one camera at 448 x 256; a 24 GB card or larger recommended. The distilled models need [pending: about 3] GiB |
 | GPUs tested | H100 with this package; B200 and A100 with the same model code before it was packaged |
 | OS | Linux |
 | Python | 3.10 or newer; 3.12 tested |
@@ -198,7 +229,8 @@ See [docs/tips.md](docs/tips.md#batch-rendering-with-speedfast) before a large b
 ## What is released
 
 - Inference code: this repository.
-- Weights: [`allenai/RobotDLSS`](https://huggingface.co/allenai/RobotDLSS).
+- Weights: [`allenai/RobotDLSS`](https://huggingface.co/allenai/RobotDLSS): the full model at the top level, the
+  distilled models in the subfolders `distilled-30/`, `distilled-50/` and `distilled-100/`.
 - Data: [`allenai/RobotDLSS-MolmoSpaces`](https://huggingface.co/datasets/allenai/RobotDLSS-MolmoSpaces), pick-and-place
   demonstrations re-rendered with RobotDLSS ([docs/data.md](docs/data.md)).
 
@@ -209,7 +241,7 @@ Training code is not released.
 | path | content |
 |---|---|
 | `robotdlss/` | the public API: `api.py` (`RobotDLSS`, `View`), `clip.py` (clip folders), `cli.py` (command line), `hub.py` (model files) |
-| `robotdlss/_core/` | the network and the fast path. Extracted automatically from our research code and reduced to the paths that inference uses; code paths outside the tested inference modes raise `NotImplementedError` |
+| `robotdlss/_core/` | the network and the fast path. Extracted automatically from our research code and reduced to the paths that inference uses; code paths outside the tested inference modes raise `NotImplementedError`. `_core/distilled/` holds the distilled models and their streaming runtime |
 | `rerender/` | the dataset re-render workflow (`python -m rerender`); not part of the installed package |
 | `docs/` | the documentation, plain Markdown, with `llms.txt` |
 | `examples/` | example scripts; the example clip is unpacked here |
@@ -244,6 +276,9 @@ Research use; see `LICENSE` and `NOTICE`. The licence texts are not final.
 - FLUX.2 [klein] 4B is downloaded from its own repository
   ([`black-forest-labs/FLUX.2-klein-4B`](https://huggingface.co/black-forest-labs/FLUX.2-klein-4B)) and is licensed
   under Apache-2.0.
+- The distilled weights were trained from the full model. They contain parts derived from DINOv3 (the DINOv3 License
+  applies to them) and parts derived from FLUX.2 [klein] 4B (rendering blocks and decoder, Apache-2.0); FLUX.2
+  [klein] itself is not downloaded for them.
 - The dataset has its own licence; see its dataset card.
 
 DLSS is a trademark of NVIDIA Corporation. This project is not affiliated with or endorsed by NVIDIA.

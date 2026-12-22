@@ -3,10 +3,10 @@
 After this page you can call every public function of the `robotdlss` package with the right arguments.
 
 ```python
-from robotdlss import RobotDLSS, View, Clip, load_clip, save_clip, save_outputs, __version__
+from robotdlss import RobotDLSS, View, Stream, render_size, Clip, load_clip, save_clip, save_outputs, __version__
 ```
 
-Version documented here: `0.2.1`. Array formats and conventions are defined in [inputs.md](inputs.md); this page
+Version documented here: `0.3.0`. Array formats and conventions are defined in [inputs.md](inputs.md); this page
 lists signatures and behaviour.
 
 ## `View`
@@ -42,7 +42,8 @@ class View:
 ```python
 @classmethod
 def from_pretrained(cls, model: str = hub.MODEL_REPO, flux: str = hub.FLUX_REPO, device: str = "cuda",
-                    speed: str = "fast", revision: str | None = None, log=print) -> "RobotDLSS"
+                    speed: str = "fast", revision: str | None = None, log=print,
+                    variant: str = "full") -> "RobotDLSS"
 ```
 
 Loads the renderer. Load it once per process; each `render` call is one clip.
@@ -55,6 +56,7 @@ Loads the renderer. Load it once per process; each `render` call is one clip.
 | `speed` | execution path, see below. Default `"fast"` |
 | `revision` | Hub revision (branch, tag or commit) of `model`. Not applied to `flux` |
 | `log` | function that receives progress lines. Default `print` |
+| `variant` | `"full"` (the full model, default) or a distilled model: `"distilled-30"`, `"distilled-50"`, `"distilled-100"` ([distilled.md](distilled.md)). A distilled variant loads the subfolder `<variant>/` of `model` (a Hub id, a local copy of the repository, or the variant's folder itself); `flux` is not used |
 
 | `speed` | what it does | when to use |
 |---|---|---|
@@ -63,13 +65,19 @@ Loads the renderer. Load it once per process; each `render` call is one clip.
 | `"exact"` | caches only, eager PyTorch | debugging |
 | `"reference"` | the plain PyTorch model (slowest) | debugging |
 
-Raises `ValueError` for an unknown `speed`, `FileNotFoundError` when model files are missing.
-Attributes of the returned object: `speed` (str), `device` (`torch.device`), `meta` (dict of metadata stored in the
-weights file).
+For the distilled variants the speeds mean: `"fast"` the whole frame compiled and replayed as one CUDA graph, FP8 on
+GPUs of compute capability 8.9 or newer, TensorRT for the small convolutional networks when the `tensorrt` extra is
+installed; `"balanced"` one CUDA graph per frame; `"exact"` eager bfloat16; `"reference"` eager float32 (also on the
+CPU, for tests) ([distilled.md](distilled.md#speed-settings)).
+
+Raises `ValueError` for an unknown `speed` or `variant`, `FileNotFoundError` when model files are missing.
+Attributes of the returned object: `speed` (str), `variant` (str), `device` (`torch.device`), `meta` (dict of
+metadata stored in the weights file).
 
 ```python
 model = RobotDLSS.from_pretrained(speed="balanced")
 model = RobotDLSS.from_pretrained("weights/robotdlss", "weights/flux2-klein-4b", speed="fast")   # local folders
+model = RobotDLSS.from_pretrained(variant="distilled-30")                                        # a distilled model
 ```
 
 ## `RobotDLSS.render`
@@ -122,6 +130,11 @@ dictionary:
 | `ms_per_camera_frame` | `render_s` per rendered camera-frame, in milliseconds (padded length) |
 | `memory` | `{"used": bool, "cameras": {name: {"entries": n, "times": [...]}}}`: whether the long-term memory was on, and per camera the frames in its bank at the end of the clip (their times in seconds) |
 
+With a distilled variant, `render` renders the views one after another, each streamed frame by frame (no joint
+attention between cameras); every view needs `depth` and `cam_to_world`; `normal`, `pad_to` and the padding are not
+used (`padded_to` equals `frames`); `temporal=False` renders every frame without context and memory;
+`reanchor_every_s` raises `ValueError`. `info` has the extra key `variant`.
+
 Raises `ValueError` when views differ in length, view names repeat, `cam_to_world` has a wrong shape, or
 `convention` is unknown.
 
@@ -132,6 +145,62 @@ out, info = model.render(
     references="my_clip/refs", fps=15, convention="opengl", short_side=256, return_info=True)
 front = out["front"]          # (T, 256, 448, 3) uint8 for 16:9 input
 ```
+
+## `RobotDLSS.open_stream`
+
+```python
+def open_stream(self, references: str, focal: float | None = None, static: bool = False, name: str = "camera0",
+                convention: str = "opencv", short_side: int = 256, memory: bool = True, max_refs: int = 8,
+                aligned: bool = True, infill: bool = True, output: str = "numpy") -> Stream
+```
+
+Starts a frame-by-frame session of ONE camera. Distilled variants only (`ValueError` with the full model). The
+parameters mean what they mean for `View` and `render`; `focal` is in pixels of the frames passed to `step`.
+`output`: `"numpy"` returns frames as NumPy arrays, `"torch"` as uint8 tensors on the GPU. A model renders one
+stream at a time: opening a new stream ends the previous one, whose `step` then raises `RuntimeError`.
+
+## `Stream`
+
+```python
+class Stream:
+    size: tuple | None          # (h, w) output size, known after the first step
+    info: dict | None           # references used, aligned frames, ... (set by the first step)
+    frames: int                 # frames rendered so far
+
+    def step(self, rgb, depth, ids=None, cam_to_world=None, time: float | None = None)
+    def memory_times(self) -> list
+    def close(self) -> None
+```
+
+`step` renders one frame and returns `(h, w, 3)` uint8 at once. The first call starts the clip: the references are
+prepared against that frame and it becomes the anchor.
+
+| parameter | meaning |
+|---|---|
+| `rgb` | `(H, W, 3)` uint8 (or a `(3, H, W)` / `(H, W, 3)` tensor) |
+| `depth` | `(H, W)` planar depth in metres; required |
+| `ids` | `(H, W)` uint8 instance ids, or `None` |
+| `cam_to_world` | `(4, 4)` camera-to-world in the session's `convention`; required |
+| `time` | the frame's time in seconds; default frame index / 30. The memory decides when to store a frame from these times |
+
+NumPy inputs of any size are centre-cropped to the output aspect ratio and resized on the CPU (as `render` does).
+Torch tensors are used as they are, on their device, and must already have the output size
+(`render_size(H, W, short_side)`); otherwise `step` raises `ValueError`. `memory_times()` returns the times of the
+frames in the camera's long-term memory bank.
+
+```python
+stream = model.open_stream("my_scene/refs", focal=611.2, name="front", convention="opengl", output="torch")
+frame = stream.step(rgb_gpu, depth_gpu, ids_gpu, c2w_gpu, time=t)    # (h, w, 3) uint8 on the GPU
+```
+
+## `render_size`
+
+```python
+def render_size(height: int, width: int, short_side: int = 256) -> tuple
+```
+
+The output size `(h, w)` for an input picture: the short side is `short_side`, the long side follows the aspect
+ratio, rounded to a multiple of 16. `render_size(512, 896)` is `(256, 448)`.
 
 ## `RobotDLSS.release`
 
@@ -239,6 +308,8 @@ FLUX_FILES = ["model_index.json", "transformer/*", "vae/*", "scheduler/*"]
 
 def resolve_model(model: str = MODEL_REPO, revision: str | None = None) -> tuple   # (config.json path, model.safetensors path)
 def resolve_flux(flux: str = FLUX_REPO) -> str                                     # local diffusers folder
+def resolve_distilled(model: str = MODEL_REPO, variant: str = "distilled-30", revision: str | None = None) -> str
+                                                                                    # local folder of a distilled variant
 ```
 
 Both accept a local folder or a Hub repository id and download only the listed files.
@@ -246,13 +317,15 @@ Offline use: download on a machine with network access, copy the folders, pass t
 
 ```bash
 hf download allenai/RobotDLSS config.json model.safetensors --local-dir weights/robotdlss
+hf download allenai/RobotDLSS --include "distilled-30/*" --local-dir weights/robotdlss      # a distilled model
 hf download black-forest-labs/FLUX.2-klein-4B --include "model_index.json" "transformer/*" "vae/*" "scheduler/*" --local-dir weights/flux2-klein-4b
 ```
 
 ## Not available yet
 
-- **A frame-by-frame online session for closed-loop use** (planned). `render` takes a whole clip. To render inside
-  a control loop today, call `render` with one-frame views, `temporal=False` and `pad_to=0`; frames are then
+- **A frame-by-frame session with the full model** (planned). The distilled models have one: `open_stream`
+  ([distilled.md](distilled.md#render-frame-by-frame)). With the full model, `render` takes a whole clip; to render
+  inside a control loop, call `render` with one-frame views, `temporal=False` and `pad_to=0`; frames are then
   independent and flicker ([tips.md](tips.md#not-available-yet)).
 - **Off-centre principal point, non-square pixels, lens distortion.** Resample the images first.
 - **Camera parameters for references** other than `camera_of`.

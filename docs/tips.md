@@ -195,9 +195,11 @@ When the simulator models only the robot and the objects, mark everything else a
 
 ## Not available yet
 
-- **A frame-by-frame online session** (planned): feed one simulated frame, get one rendered frame, with the
-  temporal context kept between calls. This is what policy evaluation in a running simulator needs. Today `render`
-  takes whole clips. Two ways to work with that:
+- **A frame-by-frame online session with the full model** (planned): feed one simulated frame, get one rendered
+  frame, with the temporal context kept between calls. This is what policy evaluation in a running simulator needs.
+  The distilled models have it already: `open_stream` and `Stream.step`, one camera at a time
+  ([distilled.md](distilled.md#render-frame-by-frame)). With the full model, `render` takes whole clips. Two ways to
+  work with that:
   - open-loop: record the episode in the simulator first, then render it as one clip;
   - closed-loop: call `render` once per step with one-frame views, `temporal=False` and `pad_to=0`. Frames are then
     independent, so expect flicker, and the references are processed again on every call.

@@ -1,6 +1,6 @@
 ---
 name: robotdlss
-description: Render simulated robot videos into photorealistic, pixel-aligned frames with RobotDLSS using reference photos. Use when the user wants to render, re-render or translate simulator data (MuJoCo, Isaac Sim / Isaac Lab, ManiSkill / SAPIEN, robosuite, MolmoSpaces) to a realistic look, close the visual sim-to-real gap for policy training or evaluation, prepare RobotDLSS inputs (clip folder, depth, instance ids, camera poses, refs.json, reference photos), render long episodes with the long-term memory, re-render a whole MuJoCo dataset (MolmoSpaces layout: h5 + states.npz + model.mjb per episode) into photorealistic videos and a new split, set up a new real workspace or deployment scene from phone or robot-camera photos (reference photos, masks, camera calibration), or debug a RobotDLSS render that looks wrong. Also use when the user mentions RobotDLSS, the `robotdlss` package or command, or the RobotDLSS-MolmoSpaces dataset.
+description: Render simulated robot videos into photorealistic, pixel-aligned frames with RobotDLSS using reference photos. Use when the user wants to render, re-render or translate simulator data (MuJoCo, Isaac Sim / Isaac Lab, ManiSkill / SAPIEN, robosuite, MolmoSpaces) to a realistic look, close the visual sim-to-real gap for policy training or evaluation, render frame by frame inside a running simulation or control loop with the smaller distilled models, prepare RobotDLSS inputs (clip folder, depth, instance ids, camera poses, refs.json, reference photos), render long episodes with the long-term memory, re-render a whole MuJoCo dataset (MolmoSpaces layout: h5 + states.npz + model.mjb per episode) into photorealistic videos and a new split, set up a new real workspace or deployment scene from phone or robot-camera photos (reference photos, masks, camera calibration), or debug a RobotDLSS render that looks wrong. Also use when the user mentions RobotDLSS, the `robotdlss` package or command, or the RobotDLSS-MolmoSpaces dataset.
 ---
 
 # RobotDLSS
@@ -143,6 +143,19 @@ long-term memory of its own earlier output frames (on by default; `--no-memory` 
 the memory lives for one call. Splitting an episode into several calls loses it at every cut. Use
 `--reanchor-every-s N` only when a camera moves to a different part of the scene. Detail: `docs/tips.md#long-clips`.
 
+Inside a running simulation or control loop (closed-loop policy evaluation, interactive tools), use a distilled
+model: `distilled-30`, `distilled-50` or `distilled-100` (faster, less detailed; one camera at a time; depth and
+camera poses required every frame). Detail: `docs/distilled.md`.
+
+```python
+model = RobotDLSS.from_pretrained(variant="distilled-30")
+stream = model.open_stream(references="my_refs", focal=focal, name="front", convention="opengl")
+frame = stream.step(rgb, depth, ids, c2w, time=t)        # call once per simulation step, first frame first
+```
+
+Command line: `robotdlss render my_clip --out out/d30 --variant distilled-30`. Use the full model for datasets and
+anything where quality matters more than speed.
+
 ### 6. Verify
 
 - Compare input and output frames side by side: same layout, appearance from the references.
@@ -213,10 +226,14 @@ Rules for this workflow:
 | output smaller than input | expected: `short_side` 256 by default; use 384 or 512 |
 | flicker | `--per-frame` / `temporal=False`, or conflicting references |
 | look jumps at points of a long episode | the episode was split into several render calls; render it in one call (the memory lives for one call) |
+| `the distilled models need depth and cam_to_world` | a distilled variant without depth or poses; use the full model, or export both |
+| distilled frames softer than the full model's | expected; use `distilled-30`, or the full model where quality matters |
 
 ## Limits
 
-The model follows the simulated geometry and copies the references. It does not add objects, fix wrong references
-or render frame by frame in a control loop (clips only). Text, transparent and deformable objects are weak points.
+The model follows the simulated geometry and copies the references. It does not add objects or fix wrong
+references. The full model renders whole clips; frame by frame in a control loop needs a distilled variant
+(`open_stream`). Text, transparent and deformable objects are weak points.
 Speed on one H100 at 448 x 256 with `fast`: about 12 FPS through `render()` for streamed video, plus CPU time for
-input preparation.
+input preparation. Distilled models at 512 x 512 on one L40S: about 30, 50 and 100 frames per second
+([pending final numbers]).

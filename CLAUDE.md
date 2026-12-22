@@ -12,6 +12,9 @@ the target scene. This repository holds the inference package `robotdlss`, its d
   a deformable rope), each with its references, labels and the reason for every choice:
   [docs/examples.md](docs/examples.md). Start from the one closest to the user's robot.
 - A whole MuJoCo dataset: [docs/rerender.md](docs/rerender.md).
+- Frame by frame inside a running simulation or control loop: the distilled models, `open_stream` and `Stream.step`
+  ([docs/distilled.md](docs/distilled.md)). They are faster and less detailed than the full model and render one
+  camera at a time.
 - The condensed workflow is the Claude Code skill [skills/robotdlss/SKILL.md](skills/robotdlss/SKILL.md). To use it in
   another project, copy the folder to `.claude/skills/robotdlss/` there.
 - Do not invent functions or flags: the whole API is in [docs/python-api.md](docs/python-api.md) and
