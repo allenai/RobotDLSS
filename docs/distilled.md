@@ -143,7 +143,7 @@ for t in range(steps):
   `robotdlss.render_size(H, W, short_side)` before the first frame. With `output="torch"` the frame stays on the
   GPU as well. This is the fastest path.
 - `time` is the frame's time in seconds. The memory stores a frame about every second, or when the camera has moved
-  or turned noticeably, so give real times.
+  or turned noticeably, so pass the actual capture times.
 - One stream per loaded model at a time: `open_stream` ends the previous stream. To render several cameras, load the
   model once per camera.
 
