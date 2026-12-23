@@ -13,10 +13,10 @@
 A *view* is one camera's simulated video with its optional G-buffer.  All views given to one ``render`` call are
 rendered together (they attend to each other), so pass the cameras of one episode in one call.
 
-The distilled variants (``variant="distilled-30"`` etc.: smaller networks distilled from the full model, see
+The distilled variants (``variant="distilled-l"`` etc.: smaller networks distilled from the full model, see
 docs/distilled.md) stream one camera at a time; ``open_stream`` renders frame by frame inside a control loop:
 
-    model = RobotDLSS.from_pretrained(variant="distilled-30")
+    model = RobotDLSS.from_pretrained(variant="distilled-l")
     stream = model.open_stream(references="my_clip/refs", focal=fx, convention="opencv")
     for rgb, depth, ids, c2w in sim:                         # one camera, frame by frame
         frame = stream.step(rgb, depth=depth, ids=ids, cam_to_world=c2w)
@@ -223,8 +223,8 @@ class RobotDLSS:
         "exact"      caches only, eager PyTorch.
         "reference"  the plain PyTorch model (slowest; for debugging).
 
-        ``variant``: "full" (the full model) or a distilled model, "distilled-30", "distilled-50" or "distilled-100"
-        (one camera at a time, frame by frame; FLUX.2 [klein] is not needed and ``flux`` is ignored).  For the
+        ``variant``: "full" (the full model) or a distilled model, "distilled-l", "distilled-m" or "distilled-s"
+        (large, medium, small; one camera at a time, frame by frame; FLUX.2 [klein] is not needed and ``flux`` is ignored).  For the
         distilled models "fast" adds FP8 linear layers on GPUs that have them (Ada, Hopper, Blackwell) and TensorRT
         engines for the small convolutional networks when the ``tensorrt`` package is installed.
         """
@@ -413,7 +413,7 @@ class RobotDLSS:
         ``stream.step(rgb, depth, ids, cam_to_world, time)`` once per frame.  Opening a new stream ends the previous
         one (one stream per loaded model at a time)."""
         if self.variant == "full":
-            raise ValueError("open_stream needs a distilled variant (from_pretrained(variant='distilled-30'), ...)")
+            raise ValueError("open_stream needs a distilled variant (from_pretrained(variant='distilled-l'), ...)")
         if self._session is not None:
             self._session.close()
         return Stream(self, references, focal, static, name, convention, short_side, memory, max_refs, aligned,

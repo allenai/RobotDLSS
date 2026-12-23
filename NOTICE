@@ -6,7 +6,7 @@ Third-party components
 * FLUX.2 [klein] 4B (Black Forest Labs), Apache License 2.0.  The rendering head of the full model is a LoRA
   fine-tune of its transformer; the frozen transformer and VAE weights are downloaded from the model's own repository
   (https://huggingface.co/black-forest-labs/FLUX.2-klein-4B) and are not redistributed here.  The distilled models
-  (subfolders distilled-30/, distilled-50/, distilled-100/ of the model repository) contain modified FLUX.2 [klein]
+  (subfolders distilled-l/, distilled-m/, distilled-s/ of the model repository) contain modified FLUX.2 [klein]
   weights: rendering blocks pruned from its transformer with the LoRA merged, and decoders initialised from its VAE
   decoder, then trained further.
 * DINOv3 ViT-L/16 (Meta Platforms, Inc.), DINOv3 License.  The released RobotDLSS weights contain a fine-tuned copy of

@@ -136,26 +136,27 @@ See [docs/tips.md](docs/tips.md#long-clips).
 
 ## Distilled models
 
-Three smaller models were distilled from the full model: `distilled-30`, `distilled-50` and `distilled-100`. They take
-the same inputs and keep the reference reading, the temporal context and the long-term memory, but render one camera
-at a time and need depth and camera poses for every frame. They are fast enough to run inside a simulation loop;
-their frames are less detailed than the full model's.
+Three smaller models were distilled from the full model, in three sizes: `distilled-l` (large), `distilled-m`
+(medium) and `distilled-s` (small). They take the same inputs and keep the reference reading, the temporal context
+and the long-term memory, but render one camera at a time and need depth and camera poses for every frame. They are
+fast enough to run inside a simulation loop; their frames are less detailed than the full model's, and the smaller
+the model, the larger the gap.
 
 | model | L40S, 512 x 512 | H100, 512 x 512 | quality vs the full model |
 |---|---|---|---|
 | full model | 3.2 FPS | 6.9 FPS | reference |
-| `distilled-30` | 35 FPS | 58 FPS | [final numbers pending] |
-| `distilled-50` | 73 FPS | 95 FPS | [final numbers pending] |
-| `distilled-100` | 142 FPS | 171 FPS | [final numbers pending] |
+| `distilled-l` | 35 FPS | 58 FPS | [final numbers pending] |
+| `distilled-m` | 73 FPS | 95 FPS | [final numbers pending] |
+| `distilled-s` | 142 FPS | 171 FPS | [final numbers pending] |
 
 One camera, frame by frame, inputs and outputs on the GPU, speed `fast`, long-term memory on.
 
 ```bash
-robotdlss render examples/lab_clip --out out/lab_clip_d30 --variant distilled-30
+robotdlss render examples/lab_clip --out out/lab_clip_distilled --variant distilled-l
 ```
 
 ```python
-model = RobotDLSS.from_pretrained(variant="distilled-30")
+model = RobotDLSS.from_pretrained(variant="distilled-l")
 stream = model.open_stream(references="my_scene/refs", focal=fx, convention="opencv")
 frame = stream.step(rgb, depth, ids, cam_to_world)       # one frame in, one frame out
 ```
@@ -230,7 +231,7 @@ See [docs/tips.md](docs/tips.md#batch-rendering-with-speedfast) before a large b
 
 - Inference code: this repository.
 - Weights: [`allenai/RobotDLSS`](https://huggingface.co/allenai/RobotDLSS): the full model at the top level, the
-  distilled models in the subfolders `distilled-30/`, `distilled-50/` and `distilled-100/`.
+  distilled models in the subfolders `distilled-l/`, `distilled-m/` and `distilled-s/`.
 - Data: [`allenai/RobotDLSS-MolmoSpaces`](https://huggingface.co/datasets/allenai/RobotDLSS-MolmoSpaces), pick-and-place
   demonstrations re-rendered with RobotDLSS ([docs/data.md](docs/data.md)).
 

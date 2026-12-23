@@ -144,16 +144,17 @@ the memory lives for one call. Splitting an episode into several calls loses it 
 `--reanchor-every-s N` only when a camera moves to a different part of the scene. Detail: `docs/tips.md#long-clips`.
 
 Inside a running simulation or control loop (closed-loop policy evaluation, interactive tools), use a distilled
-model: `distilled-30`, `distilled-50` or `distilled-100` (faster, less detailed; one camera at a time; depth and
-camera poses required every frame). Detail: `docs/distilled.md`.
+model: `distilled-l`, `distilled-m` or `distilled-s` (large, medium, small: faster and less detailed than the full
+model, the smaller the faster; one camera at a time; depth and camera poses required every frame). Detail:
+`docs/distilled.md`.
 
 ```python
-model = RobotDLSS.from_pretrained(variant="distilled-30")
+model = RobotDLSS.from_pretrained(variant="distilled-l")
 stream = model.open_stream(references="my_refs", focal=focal, name="front", convention="opengl")
 frame = stream.step(rgb, depth, ids, c2w, time=t)        # call once per simulation step, first frame first
 ```
 
-Command line: `robotdlss render my_clip --out out/d30 --variant distilled-30`. Use the full model for datasets and
+Command line: `robotdlss render my_clip --out out/distilled --variant distilled-l`. Use the full model for datasets and
 anything where quality matters more than speed.
 
 ### 6. Verify
@@ -227,7 +228,7 @@ Rules for this workflow:
 | flicker | `--per-frame` / `temporal=False`, or conflicting references |
 | look jumps at points of a long episode | the episode was split into several render calls; render it in one call (the memory lives for one call) |
 | `the distilled models need depth and cam_to_world` | a distilled variant without depth or poses; use the full model, or export both |
-| distilled frames softer than the full model's | expected; use `distilled-30`, or the full model where quality matters |
+| distilled frames softer than the full model's | expected; use `distilled-l`, or the full model where quality matters |
 
 ## Limits
 

@@ -15,13 +15,15 @@ training clips, and the smaller network learned to match those renders, together
 the training data has them. This training method is called distillation; the full model plays the role of the
 teacher.
 
-The three variants are named after the frame rate they were built for at 512 x 512 on an L40S-class GPU:
+The three variants are three sizes of the same design. The letter is the size: `distilled-l` (large) keeps the most
+of the full model and comes closest to its frames, `distilled-s` (small) is the fastest, and `distilled-m` (medium)
+lies in between. The frame rates measured on each GPU are in the [speed table](#speed) below.
 
-| variant | built for | internal resolution | what is smaller than in the full model |
-|---|---|---|---|
-| `distilled-30` | about 30 frames per second (35 measured) | 3/4 of the output size | 10 of 24 DINOv3 layers, 8 of 18 backbone blocks, 12 of 25 rendering blocks with fewer heads |
-| `distilled-50` | about 50 frames per second (73 measured) | 3/4 of the output size | 8 DINOv3 layers, 6 backbone blocks, 8 rendering blocks |
-| `distilled-100` | about 100 frames per second (142 measured) | 1/2 of the output size | 6 DINOv3 layers, 4 backbone blocks, 7 rendering blocks |
+| variant | size | parameters | internal resolution | what is smaller than in the full model |
+|---|---|---|---|---|
+| `distilled-l` | large: the closest to the full model | 1.21B | 3/4 of the output size | 10 of 24 DINOv3 layers, 8 of 18 backbone blocks, 12 of 25 rendering blocks with fewer heads |
+| `distilled-m` | medium | 0.84B | 3/4 of the output size | 8 DINOv3 layers, 6 backbone blocks, 8 rendering blocks |
+| `distilled-s` | small: the fastest | 0.63B | 1/2 of the output size | 6 DINOv3 layers, 4 backbone blocks, 7 rendering blocks |
 
 What stays the same:
 
@@ -56,9 +58,9 @@ better, PSNR higher is better):
 | model | Static LPIPS | Static PSNR | Motion LPIPS | Motion PSNR | Sim LPIPS | Sim PSNR | FID |
 |---|---|---|---|---|---|---|---|
 | full model (`fast`) | 0.182 | 20.09 dB | 0.369 | 15.94 dB | 0.152 | 25.97 dB | 92.9 |
-| `distilled-30` | [final numbers pending] | | | | | | |
-| `distilled-50` | [final numbers pending] | | | | | | |
-| `distilled-100` | [final numbers pending] | | | | | | |
+| `distilled-l` | [final numbers pending] | | | | | | |
+| `distilled-m` | [final numbers pending] | | | | | | |
+| `distilled-s` | [final numbers pending] | | | | | | |
 | simulated frame as is (for reference) | 0.536 | 12.40 dB | 0.547 | 13.46 dB | 0.436 | 11.55 dB | 180.8 |
 
 Use the full model when quality matters more than speed, for example to convert a dataset for policy training.
@@ -73,9 +75,9 @@ on the GPU, speed `fast`, median over a 265-frame clip after a warm-up pass:
 | model | L40S, 512 x 512 | L40S, 448 x 256 | H100, 512 x 512 | H100, 448 x 256 | GPU memory |
 |---|---|---|---|---|---|
 | full model | 311 ms (3.2 FPS) | | 145 ms (6.9 FPS) | 85 ms (11.8 FPS) | about 17 GiB |
-| `distilled-30` | 28.3 ms (35 FPS) | 15.9 ms (63 FPS) | 17.3 ms (58 FPS) | 11.4 ms (88 FPS) | about 3 GiB |
-| `distilled-50` | 13.8 ms (73 FPS) | 8.7 ms (115 FPS) | 10.6 ms (95 FPS) | 7.1 ms (141 FPS) | about 2.5 GiB |
-| `distilled-100` | 7.1 ms (142 FPS) | 5.7 ms (176 FPS) | 5.9 ms (171 FPS) | 5.0 ms (202 FPS) | about 2 GiB |
+| `distilled-l` | 28.3 ms (35 FPS) | 15.9 ms (63 FPS) | 17.3 ms (58 FPS) | 11.4 ms (88 FPS) | about 3 GiB |
+| `distilled-m` | 13.8 ms (73 FPS) | 8.7 ms (115 FPS) | 10.6 ms (95 FPS) | 7.1 ms (141 FPS) | about 2.5 GiB |
+| `distilled-s` | 7.1 ms (142 FPS) | 5.7 ms (176 FPS) | 5.9 ms (171 FPS) | 5.0 ms (202 FPS) | about 2 GiB |
 
 <!-- preview weights; the final weights add the upsampling network (about 0.5 to 1 ms). Measured 2026-12-22 in a
      fresh install of this package (TensorRT 10.16, FP8 on), DuoBench head camera, frames 40-265 of a second pass. -->
@@ -109,7 +111,7 @@ Without it, or when an engine cannot be built, `"fast"` runs these networks in P
 Command line:
 
 ```bash
-robotdlss render examples/lab_clip --out out/lab_clip_d30 --variant distilled-30 --speed balanced
+robotdlss render examples/lab_clip --out out/lab_clip_distilled --variant distilled-l --speed balanced
 ```
 
 Python:
@@ -117,13 +119,13 @@ Python:
 ```python
 from robotdlss import RobotDLSS, load_clip
 
-model = RobotDLSS.from_pretrained(variant="distilled-30", speed="fast")
-res, info = model.render_clip("examples/lab_clip", "out/lab_clip_d30")
+model = RobotDLSS.from_pretrained(variant="distilled-l", speed="fast")
+res, info = model.render_clip("examples/lab_clip", "out/lab_clip_distilled")
 ```
 
 The output size follows `short_side` as with the full model ([inputs.md](inputs.md#output-size)). The first use
-downloads only the variant's folder of the model repository (`distilled-30/config.json` and
-`distilled-30/model.safetensors`, 2.5 GB; `distilled-50` 1.7 GB, `distilled-100` 1.3 GB).
+downloads only the variant's folder of the model repository (`distilled-l/config.json` and
+`distilled-l/model.safetensors`, 2.5 GB; `distilled-m` 1.7 GB, `distilled-s` 1.3 GB).
 
 ## Render frame by frame
 
@@ -133,7 +135,7 @@ downloads only the variant's folder of the model repository (`distilled-30/confi
 ```python
 from robotdlss import RobotDLSS
 
-model = RobotDLSS.from_pretrained(variant="distilled-30", speed="fast")
+model = RobotDLSS.from_pretrained(variant="distilled-l", speed="fast")
 stream = model.open_stream(references="my_scene/refs", focal=fx, name="front", convention="opencv",
                            short_side=256)
 for t in range(steps):
@@ -154,8 +156,8 @@ for t in range(steps):
 
 ## Choosing a variant
 
-1. Start with `distilled-30`: it is the closest to the full model.
-2. If your loop needs more frames per second, try `distilled-50`, then `distilled-100`, and compare the frames.
+1. Start with `distilled-l`: it is the closest to the full model.
+2. If your loop needs more frames per second, try `distilled-m`, then `distilled-s`, and compare the frames.
 3. Lower `short_side` before you pick a smaller variant: 448 x 256 is 1.2 to 1.8 times faster than 512 x 512.
 
 ## Licence

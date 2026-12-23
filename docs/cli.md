@@ -27,7 +27,7 @@ robotdlss render my_clip --out out/my_clip
 | `--no-memory` | off | do not use the long-term memory: each frame reads only the first and the previous output frame ([tips.md](tips.md#long-clips)) |
 | `--max-frames N` | `0` | read, check and render only the first `N` frames; `0` = all |
 | `--png` | off | write PNG frames instead of mp4 |
-| `--variant {full,distilled-30,distilled-50,distilled-100}` | `full` | the full model, or a distilled model: one camera at a time, frame by frame; needs depth and camera poses ([distilled.md](distilled.md)) |
+| `--variant {full,distilled-l,distilled-m,distilled-s}` | `full` | the full model, or a distilled model: one camera at a time, frame by frame; needs depth and camera poses ([distilled.md](distilled.md)) |
 | `--model PATH_OR_ID` | `allenai/RobotDLSS` | local folder or Hub id of the RobotDLSS weights (a distilled variant reads its subfolder `<variant>/`) |
 | `--flux PATH_OR_ID` | `black-forest-labs/FLUX.2-klein-4B` | local folder or Hub id of FLUX.2 [klein] 4B; not used by the distilled models |
 | `--revision REV` | none | revision (branch, tag, commit) of the weights repository |
@@ -59,7 +59,7 @@ Examples:
 ```bash
 robotdlss render examples/lab_clip --out out/test --speed balanced --max-frames 16 --png   # quick look
 robotdlss render my_clip --out out/my_clip --short-side 512 --speed balanced               # sharper
-robotdlss render my_clip --out out/my_clip_d30 --variant distilled-30                       # a distilled model
+robotdlss render my_clip --out out/my_clip_distilled --variant distilled-l                 # a distilled model
 robotdlss render my_clip --out out/my_clip --speed balanced                               # long clip: one call, memory on
 robotdlss render my_clip --out out/my_clip --speed balanced --reanchor-every-s 10          # long clip, content changes a lot
 robotdlss render my_clip --out out/my_clip --model weights/robotdlss --flux weights/flux2-klein-4b   # offline

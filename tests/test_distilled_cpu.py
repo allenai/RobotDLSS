@@ -17,7 +17,7 @@ from robotdlss._core.distilled import frame as FP
 from test_cpu import _clip
 
 
-def _config(variant="distilled-100", source="channels", refiner=True, memory=True) -> dict:
+def _config(variant="distilled-s", source="channels", refiner=True, memory=True) -> dict:
     model = dict(dim=64, depth=2, heads=4, mlp_ratio=4.0, qk_norm=True, registers=2, backbone="conv", backbone_lora=0,
                  patch=16, sidecar_channels=4, gbuffer_stem=4, class_embedding=5, missing_rgb=True, match_labels=16,
                  rope_base=100.0, decoder_layers={"__tuple__": []}, skip_channels=8, decoder_features=32)
@@ -95,10 +95,10 @@ def test_config_roundtrip(tmp_path):
 
 def test_resolve_local_layouts(tmp_path):
     root, d = _model_dir(tmp_path)
-    assert hub.resolve_distilled(str(root), "distilled-100") == str(d)       # repository copy with subfolders
-    assert hub.resolve_distilled(str(d), "distilled-100") == str(d)          # the variant folder itself
+    assert hub.resolve_distilled(str(root), "distilled-s") == str(d)       # repository copy with subfolders
+    assert hub.resolve_distilled(str(d), "distilled-s") == str(d)          # the variant folder itself
     with pytest.raises(FileNotFoundError):
-        hub.resolve_distilled(str(root), "distilled-30")
+        hub.resolve_distilled(str(root), "distilled-l")
     with pytest.raises(ValueError):
         hub.resolve_distilled(str(root), "distilled-7")
 
@@ -113,11 +113,11 @@ def test_render_size():
 def test_render_shapes_and_determinism(tmp_path, source):
     root, _ = _model_dir(tmp_path, source=source)
     clip = _posed_clip(tmp_path)
-    model = RobotDLSS.from_pretrained(str(root), device="cpu", speed="reference", variant="distilled-100", log=lambda *a: None)
+    model = RobotDLSS.from_pretrained(str(root), device="cpu", speed="reference", variant="distilled-s", log=lambda *a: None)
     res, info = model.render_clip(str(clip), short_side=64)
     out = res["front"]
     assert out.shape == (5, 64, 112, 3) and out.dtype == np.uint8 and 0 < out.std()
-    assert info["variant"] == "distilled-100" and info["buckets"] == [[64, 112]] and info["frames"] == 5
+    assert info["variant"] == "distilled-s" and info["buckets"] == [[64, 112]] and info["frames"] == 5
     assert info["memory"]["used"] and info["memory"]["cameras"]["front"]["entries"] >= 1
     res2, _ = model.render_clip(str(clip), short_side=64)
     assert np.array_equal(out, res2["front"])                                # a new clip resets every state
@@ -126,7 +126,7 @@ def test_render_shapes_and_determinism(tmp_path, source):
 def test_stream_equals_render(tmp_path):
     root, _ = _model_dir(tmp_path)
     clip = _posed_clip(tmp_path)
-    model = RobotDLSS.from_pretrained(str(root), device="cpu", speed="reference", variant="distilled-100", log=lambda *a: None)
+    model = RobotDLSS.from_pretrained(str(root), device="cpu", speed="reference", variant="distilled-s", log=lambda *a: None)
     c = load_clip(str(clip))
     res = model.render(c.views, c.references, times=c.times, convention=c.convention, short_side=64)
     v = c.views[0]
@@ -145,7 +145,7 @@ def test_stream_equals_render(tmp_path):
 def test_no_memory_no_context_differ(tmp_path):
     root, _ = _model_dir(tmp_path)
     clip = _posed_clip(tmp_path)
-    model = RobotDLSS.from_pretrained(str(root), device="cpu", speed="reference", variant="distilled-100", log=lambda *a: None)
+    model = RobotDLSS.from_pretrained(str(root), device="cpu", speed="reference", variant="distilled-s", log=lambda *a: None)
     a = model.render_clip(str(clip), short_side=64)[0]["front"]
     b, info = model.render_clip(str(clip), short_side=64, memory=False)
     c = model.render_clip(str(clip), short_side=64, temporal=False)[0]["front"]
@@ -226,7 +226,7 @@ def test_aligned_photo_with_cropped_input(tmp_path):
     (refs / "refs.json").write_text(json.dumps({"refs": [dict(file="front.png", kind="frame", camera_of="front")]}))
     d = tmp_path / "clip_crop"
     save_clip(str(d), [view], fps=10, convention="opencv", refs_from=str(refs))
-    model = RobotDLSS.from_pretrained(str(root), device="cpu", speed="reference", variant="distilled-100", log=lambda *a: None)
+    model = RobotDLSS.from_pretrained(str(root), device="cpu", speed="reference", variant="distilled-s", log=lambda *a: None)
     res, info = model.render_clip(str(d), short_side=64)
     assert render_size(H, W, 64) == (64, 96) and res["front"].shape == (T, 64, 96, 3)
     assert info["aligned"] == ["front.png"]

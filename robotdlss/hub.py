@@ -6,7 +6,7 @@ import os
 MODEL_REPO = "allenai/RobotDLSS"
 FLUX_REPO = "black-forest-labs/FLUX.2-klein-4B"
 MODEL_FILES = ["config.json", "model.safetensors"]
-DISTILLED = ("distilled-30", "distilled-50", "distilled-100")      # Hub subfolders of the model repository
+DISTILLED = ("distilled-l", "distilled-m", "distilled-s")      # Hub subfolders of the model repository
 FLUX_FILES = ["model_index.json", "transformer/*", "vae/*", "scheduler/*"]
 
 
@@ -35,7 +35,7 @@ def resolve_flux(flux: str = FLUX_REPO) -> str:
     return flux
 
 
-def resolve_distilled(model: str = MODEL_REPO, variant: str = "distilled-30", revision: str | None = None) -> str:
+def resolve_distilled(model: str = MODEL_REPO, variant: str = "distilled-l", revision: str | None = None) -> str:
     """-> a local folder with ``config.json`` and ``model.safetensors`` of a distilled variant.  ``model``: a Hub
     repository id (the variant is its subfolder ``<variant>/``), a local copy of the repository (with that subfolder)
     or the variant's folder itself."""

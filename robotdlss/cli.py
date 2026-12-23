@@ -1,7 +1,7 @@
 """Command line:  robotdlss render | check | info
 
     robotdlss render my_clip --out out/            render a clip folder (docs/inputs.md) to out/<camera>.mp4
-    robotdlss render my_clip --out out/ --variant distilled-30     the same with a distilled model
+    robotdlss render my_clip --out out/ --variant distilled-l     the same with a distilled model
     robotdlss check  my_clip                       validate a clip folder without a GPU; writes my_clip/check.jpg
     robotdlss info                                 versions, GPU, the Hugging Face cache folder
 """
@@ -264,7 +264,7 @@ def main(argv=None) -> int:
                    "first and the previous frame)")
     r.add_argument("--max-frames", type=int, default=0)
     r.add_argument("--png", action="store_true", help="write PNG frames instead of mp4")
-    r.add_argument("--variant", default="full", choices=["full", "distilled-30", "distilled-50", "distilled-100"],
+    r.add_argument("--variant", default="full", choices=["full", "distilled-l", "distilled-m", "distilled-s"],
                    help="the full model, or a smaller distilled model (one camera at a time, frame by frame)")
     r.add_argument("--model", default=None, help="local folder or Hub id of the RobotDLSS weights")
     r.add_argument("--flux", default=None, help="local folder or Hub id of FLUX.2 [klein] 4B")

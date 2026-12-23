@@ -56,7 +56,7 @@ Loads the renderer. Load it once per process; each `render` call is one clip.
 | `speed` | execution path, see below. Default `"fast"` |
 | `revision` | Hub revision (branch, tag or commit) of `model`. Not applied to `flux` |
 | `log` | function that receives progress lines. Default `print` |
-| `variant` | `"full"` (the full model, default) or a distilled model: `"distilled-30"`, `"distilled-50"`, `"distilled-100"` ([distilled.md](distilled.md)). A distilled variant loads the subfolder `<variant>/` of `model` (a Hub id, a local copy of the repository, or the variant's folder itself); `flux` is not used |
+| `variant` | `"full"` (the full model, default) or a distilled model: `"distilled-l"`, `"distilled-m"`, `"distilled-s"` (large, medium, small; [distilled.md](distilled.md)). A distilled variant loads the subfolder `<variant>/` of `model` (a Hub id, a local copy of the repository, or the variant's folder itself); `flux` is not used |
 
 | `speed` | what it does | when to use |
 |---|---|---|
@@ -77,7 +77,7 @@ metadata stored in the weights file).
 ```python
 model = RobotDLSS.from_pretrained(speed="balanced")
 model = RobotDLSS.from_pretrained("weights/robotdlss", "weights/flux2-klein-4b", speed="fast")   # local folders
-model = RobotDLSS.from_pretrained(variant="distilled-30")                                        # a distilled model
+model = RobotDLSS.from_pretrained(variant="distilled-l")                                         # a distilled model
 ```
 
 ## `RobotDLSS.render`
@@ -308,7 +308,7 @@ FLUX_FILES = ["model_index.json", "transformer/*", "vae/*", "scheduler/*"]
 
 def resolve_model(model: str = MODEL_REPO, revision: str | None = None) -> tuple   # (config.json path, model.safetensors path)
 def resolve_flux(flux: str = FLUX_REPO) -> str                                     # local diffusers folder
-def resolve_distilled(model: str = MODEL_REPO, variant: str = "distilled-30", revision: str | None = None) -> str
+def resolve_distilled(model: str = MODEL_REPO, variant: str = "distilled-l", revision: str | None = None) -> str
                                                                                     # local folder of a distilled variant
 ```
 
@@ -317,7 +317,7 @@ Offline use: download on a machine with network access, copy the folders, pass t
 
 ```bash
 hf download allenai/RobotDLSS config.json model.safetensors --local-dir weights/robotdlss
-hf download allenai/RobotDLSS --include "distilled-30/*" --local-dir weights/robotdlss      # a distilled model
+hf download allenai/RobotDLSS --include "distilled-l/*" --local-dir weights/robotdlss      # a distilled model
 hf download black-forest-labs/FLUX.2-klein-4B --include "model_index.json" "transformer/*" "vae/*" "scheduler/*" --local-dir weights/flux2-klein-4b
 ```
 
