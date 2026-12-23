@@ -138,7 +138,8 @@ class Stream:
         import torch
 
         if isinstance(c2w, torch.Tensor):
-            c = c2w.reshape(4, 4).float()
+            c = c2w.reshape(4, 4)
+            c = c if c.dtype == torch.float64 else c.float()
             if self.convention == "opencv":
                 c = c * torch.tensor([1.0, -1.0, -1.0, 1.0], device=c.device)
             elif self.convention != "opengl":
@@ -183,6 +184,7 @@ class Stream:
             first = (r[0], d[0], None if i is None else i[0], f)
         if self.frames == 0:
             c2w0 = frame[3].cpu().numpy() if isinstance(frame[3], torch.Tensor) else frame[3]
+            c2w0 = np.asarray(c2w0, np.float64)
             self.info = self._rt.reset(first[0], first[1], first[2], first[3], c2w0, self.references, name=self.name,
                                        static=self.static, convention=self.convention, max_refs=self.max_refs,
                                        aligned=self.aligned, infill=self.infill, time0=t, memory=self.memory)
