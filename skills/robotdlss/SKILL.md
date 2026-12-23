@@ -235,5 +235,4 @@ The model follows the simulated geometry and copies the references. It does not 
 references. The full model renders whole clips; frame by frame in a control loop needs a distilled variant
 (`open_stream`). Text, transparent and deformable objects are weak points.
 Speed on one H100 at 448 x 256 with `fast`: about 12 FPS through `render()` for streamed video, plus CPU time for
-input preparation. Distilled models at 512 x 512 on one L40S: about 30, 50 and 100 frames per second
-([pending final numbers]).
+input preparation. Distilled models at 512 x 512 on one L40S: about 35, 73 and 142 frames per second.

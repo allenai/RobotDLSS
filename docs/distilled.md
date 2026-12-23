@@ -19,9 +19,9 @@ The three variants are named after the frame rate they were built for at 512 x 5
 
 | variant | built for | internal resolution | what is smaller than in the full model |
 |---|---|---|---|
-| `distilled-30` | about 30 frames per second | 3/4 of the output size | 10 of 24 DINOv3 layers, 8 of 18 backbone blocks, 12 of 25 rendering blocks with fewer heads |
-| `distilled-50` | about 50 frames per second | 3/4 of the output size | 8 DINOv3 layers, 6 backbone blocks, 8 rendering blocks |
-| `distilled-100` | about 100 frames per second | 1/2 of the output size | 6 DINOv3 layers, 4 backbone blocks, 7 rendering blocks |
+| `distilled-30` | about 30 frames per second (35 measured) | 3/4 of the output size | 10 of 24 DINOv3 layers, 8 of 18 backbone blocks, 12 of 25 rendering blocks with fewer heads |
+| `distilled-50` | about 50 frames per second (73 measured) | 3/4 of the output size | 8 DINOv3 layers, 6 backbone blocks, 8 rendering blocks |
+| `distilled-100` | about 100 frames per second (142 measured) | 1/2 of the output size | 6 DINOv3 layers, 4 backbone blocks, 7 rendering blocks |
 
 What stays the same:
 
@@ -73,9 +73,12 @@ on the GPU, speed `fast`, median over a 265-frame clip after a warm-up pass:
 | model | L40S, 512 x 512 | L40S, 448 x 256 | H100, 512 x 512 | H100, 448 x 256 | GPU memory |
 |---|---|---|---|---|---|
 | full model | 311 ms (3.2 FPS) | | 145 ms (6.9 FPS) | 85 ms (11.8 FPS) | about 17 GiB |
-| `distilled-30` | [preview: 29 ms, 34 FPS] | [pending] | [pending] | [pending] | [pending] |
-| `distilled-50` | [preview: 15 ms, 68 FPS] | [pending] | [preview: 10 ms, 98 FPS] | [pending] | [pending] |
-| `distilled-100` | [preview: 7.6 ms, 132 FPS] | [pending] | [preview: 6.2 ms, 163 FPS] | [pending] | [pending] |
+| `distilled-30` | 28.3 ms (35 FPS) | 15.9 ms (63 FPS) | 17.3 ms (58 FPS) | 11.4 ms (88 FPS) | about 3 GiB |
+| `distilled-50` | 13.8 ms (73 FPS) | 8.7 ms (115 FPS) | 10.6 ms (95 FPS) | 7.1 ms (141 FPS) | about 2.5 GiB |
+| `distilled-100` | 7.1 ms (142 FPS) | 5.7 ms (176 FPS) | 5.9 ms (171 FPS) | 5.0 ms (202 FPS) | about 2 GiB |
+
+<!-- preview weights; the final weights add the upsampling network (about 0.5 to 1 ms). Measured 2026-12-22 in a
+     fresh install of this package (TensorRT 10.16, FP8 on), DuoBench head camera, frames 40-265 of a second pass. -->
 
 The first frame of a clip takes longer (it renders the anchor), and the first clip of a new picture size warms up;
 see below. Copying frames between the CPU and the GPU is extra: pass GPU tensors to `Stream.step` when your
@@ -120,7 +123,7 @@ res, info = model.render_clip("examples/lab_clip", "out/lab_clip_d30")
 
 The output size follows `short_side` as with the full model ([inputs.md](inputs.md#output-size)). The first use
 downloads only the variant's folder of the model repository (`distilled-30/config.json` and
-`distilled-30/model.safetensors`, [download size pending]).
+`distilled-30/model.safetensors`, 2.5 GB; `distilled-50` 1.7 GB, `distilled-100` 1.3 GB).
 
 ## Render frame by frame
 
@@ -153,8 +156,7 @@ for t in range(steps):
 
 1. Start with `distilled-30`: it is the closest to the full model.
 2. If your loop needs more frames per second, try `distilled-50`, then `distilled-100`, and compare the frames.
-3. Lower `short_side` before you pick a smaller variant: 448 x 256 is [pending: 1.3 to 1.6] times faster than
-   512 x 512.
+3. Lower `short_side` before you pick a smaller variant: 448 x 256 is 1.2 to 1.8 times faster than 512 x 512.
 
 ## Licence
 

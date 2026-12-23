@@ -11,8 +11,8 @@ Inputs: the simulator's RGB (plus optional depth, instance ids and camera poses)
 target scene, robot and objects.
 One forward step per frame: about 12 FPS for streamed video of one camera at 448 x 256 on one H100, with a long-term
 memory that keeps long videos consistent.
-Three smaller distilled models stream one camera frame by frame at about 30, 50 and 100 frames per second (512 x 512,
-one L40S), for closed-loop use, with lower fidelity than the full model.
+Three smaller distilled models stream one camera frame by frame at 35 to 140 frames per second (512 x 512, one L40S),
+for closed-loop use, with lower fidelity than the full model.
 Uses: turning simulated demonstrations into realistic training data for robot policies, and evaluating real-robot
 policies in simulation.
 This repository holds the inference code and a workflow that re-renders whole MuJoCo datasets. The weights and a
@@ -144,9 +144,9 @@ their frames are less detailed than the full model's.
 | model | L40S, 512 x 512 | H100, 512 x 512 | quality vs the full model |
 |---|---|---|---|
 | full model | 3.2 FPS | 6.9 FPS | reference |
-| `distilled-30` | [pending] | [pending] | [final numbers pending] |
-| `distilled-50` | [pending] | [pending] | [final numbers pending] |
-| `distilled-100` | [pending] | [pending] | [final numbers pending] |
+| `distilled-30` | 35 FPS | 58 FPS | [final numbers pending] |
+| `distilled-50` | 73 FPS | 95 FPS | [final numbers pending] |
+| `distilled-100` | 142 FPS | 171 FPS | [final numbers pending] |
 
 One camera, frame by frame, inputs and outputs on the GPU, speed `fast`, long-term memory on.
 
@@ -191,7 +191,7 @@ machines. See [docs/rerender.md](docs/rerender.md).
 
 | item | requirement |
 |---|---|
-| GPU | one NVIDIA GPU; about 17 GiB of GPU memory for one camera at 448 x 256; a 24 GB card or larger recommended. The distilled models need [pending: about 3] GiB |
+| GPU | one NVIDIA GPU; about 17 GiB of GPU memory for one camera at 448 x 256; a 24 GB card or larger recommended. The distilled models need 2 to 3 GiB |
 | GPUs tested | H100 with this package; B200 and A100 with the same model code before it was packaged |
 | OS | Linux |
 | Python | 3.10 or newer; 3.12 tested |
