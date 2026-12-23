@@ -81,11 +81,12 @@ def install_fp8(gen, min_dim: int = 512, fast_accum: bool = True) -> int:
 
 # ================================================================================================ TensorRT
 def tensorrt_available() -> bool:
+    """TensorRT 10 (the tested 10.13 line; TensorRT 11 dropped the FP16 builder flag this build uses) and a GPU."""
     try:
-        import tensorrt  # noqa: F401
+        import tensorrt as trt
     except Exception:  # noqa: BLE001
         return False
-    return torch.cuda.is_available()
+    return torch.cuda.is_available() and hasattr(trt.BuilderFlag, "FP16") and trt.__version__.split(".")[0] == "10"
 
 
 def cache_dir() -> str:

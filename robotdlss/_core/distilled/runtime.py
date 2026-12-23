@@ -186,7 +186,13 @@ class DistilledStream:
         h, w = self.inner_hw
         gh, gw = h // 16, w // 16
         if self.opts.tensorrt:
-            self._bind_tensorrt()
+            try:
+                self._bind_tensorrt()
+            except Exception as e:  # noqa: BLE001  (a TensorRT problem must not stop rendering)
+                self.log(f"[robotdlss] TensorRT unavailable ({type(e).__name__}: {e}); using PyTorch for the "
+                         f"encoder, decoder and upsampler")
+                self.opts.tensorrt = False
+                self.enc_fn, self.dec_fn, self.refiner_fn = self.enc, self.dec, self.refiner
         self.grid = (gh, gw)
         self.L = L = gh * gw
         key = self.trunk.key

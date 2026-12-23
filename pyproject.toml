@@ -25,7 +25,7 @@ dependencies = [
 [project.optional-dependencies]
 video = ["av>=12"]
 rerender = ["av>=12", "h5py>=3.10"]
-tensorrt = ["tensorrt-cu12>=10.13", "onnx>=1.16"]
+tensorrt = ["tensorrt-cu12>=10.13,<11", "onnx>=1.16"]
 dev = ["pytest>=8", "ruff>=0.6"]
 
 [project.scripts]

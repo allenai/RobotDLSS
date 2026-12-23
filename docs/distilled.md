@@ -93,11 +93,13 @@ models:
 | `"exact"` | eager PyTorch, bfloat16 | none |
 | `"reference"` | eager PyTorch, float32; also runs on the CPU (slowly), for tests | none |
 
-Install the optional TensorRT support with:
+Install the optional TensorRT support (TensorRT 10; 10.13 tested) with:
 
 ```bash
 uv pip install -e ".[video,tensorrt]"
 ```
+
+Without it, or when an engine cannot be built, `"fast"` runs these networks in PyTorch and prints a note.
 
 ## Render a clip
 
