@@ -205,3 +205,33 @@ def test_gpu_bank_matches_memory_bank():
         assert (ref.offer(tok[0], grid, t, p) is not None) == bool(gb.offer(tok, tn, p))
         assert [round(e["t"], 9) for e in ref.entries] == [round(x, 9) for x in gb.t[:int(gb.n)].tolist()]
     assert ref.counts["evicted"] > 0
+
+
+def test_aligned_photo_with_cropped_input(tmp_path):
+    """A camera_of photo has the camera's own aspect; the output bucket has another one (the input is centre-cropped):
+    the references are still prepared from the uncropped first frame, as the full model does."""
+    import cv2
+    from robotdlss import save_clip
+
+    root, _ = _model_dir(tmp_path)
+    rng = np.random.RandomState(2)
+    T, H, W = 4, 96, 150
+    ids = np.zeros((T, H, W), np.uint8)
+    ids[:, 30:60, 40:80] = 10
+    view = View(rgb=rng.randint(0, 255, (T, H, W, 3), np.uint8), depth=np.full((T, H, W), 1.5, np.float32), ids=ids,
+                focal=140.0, cam_to_world=np.eye(4), static=True, name="front")
+    refs = tmp_path / "refs"
+    refs.mkdir()
+    cv2.imwrite(str(refs / "front.png"), rng.randint(0, 255, (H, W, 3), np.uint8))
+    (refs / "refs.json").write_text(json.dumps({"refs": [dict(file="front.png", kind="frame", camera_of="front")]}))
+    d = tmp_path / "clip_crop"
+    save_clip(str(d), [view], fps=10, convention="opencv", refs_from=str(refs))
+    model = RobotDLSS.from_pretrained(str(root), device="cpu", speed="reference", variant="distilled-100", log=lambda *a: None)
+    res, info = model.render_clip(str(d), short_side=64)
+    assert render_size(H, W, 64) == (64, 96) and res["front"].shape == (T, 64, 96, 3)
+    assert info["aligned"] == ["front.png"]
+    c = load_clip(str(d))
+    s = model.open_stream(c.references, focal=140.0, static=True, name="front", short_side=64)
+    frames = [s.step(c.views[0].rgb[t], c.views[0].depth[t], c.views[0].ids[t], np.eye(4), time=float(c.times[t]))
+              for t in range(T)]
+    assert s.info["aligned"] == ["front.png"] and np.array_equal(np.stack(frames), res["front"])

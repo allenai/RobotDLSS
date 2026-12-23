@@ -88,7 +88,7 @@ class DistilledStream:
         self.dtype = {"bf16": torch.bfloat16, "fp16": torch.float16, "fp32": torch.float32}[o.dtype]
         if o.graphs and self.device.type != "cuda":
             raise ValueError("CUDA graphs need a CUDA device (use speed 'reference' on the CPU)")
-        net.set_precision(self.dtype, fp8=o.fp8)
+        net.set_precision(self.dtype, fp8=o.fp8, parts_float32=o.tensorrt)
         self.gen, self.trunk_net = net.generator, net.trunk
         self.enc, self.dec, self.refiner = net.encoder, net.decoder, net.refiner
         self.trunk = ST.StaticTrunk(net)
@@ -110,12 +110,15 @@ class DistilledStream:
     @torch.no_grad()
     def reset(self, rgb0, depth0, ids0, focal: float | None, c2w0, refs_folder: str, name: str = "camera0",
               static: bool = False, convention: str = "opengl", max_refs: int = 8, aligned: bool = True,
-              infill: bool = True, time0: float = 0.0, memory: bool | None = None, context: bool | None = None) -> dict:
+              infill: bool = True, time0: float = 0.0, memory: bool | None = None, context: bool | None = None,
+              native: dict | None = None) -> dict:
         """A new clip of one camera from its first frame: ``rgb0`` (H, W, 3) uint8 at the output size (both sides
         multiples of 16), ``depth0`` (H, W) metres or None, ``ids0`` (H, W) uint8 or None, ``c2w0`` (4, 4)
         camera-to-world in OpenGL axes (required); ``convention`` is that of the references' measured cameras.
-        ``memory`` / ``context``: this clip's switches (None: the options').  Returns the input builder's info
-        (references used, aligned frames, ...)."""
+        ``memory`` / ``context``: this clip's switches (None: the options').  ``native``: the first frame as the camera
+        delivered it, before cropping and resizing to the output size (dict rgb, depth, ids, focal), so that the
+        references -- in particular a photo taken by this camera -- are prepared exactly as the full model prepares
+        them; None: the output-size frame.  Returns the input builder's info (references used, aligned frames, ...)."""
         from .. import inputs as RI
 
         t0 = time.perf_counter()
@@ -129,9 +132,11 @@ class DistilledStream:
         if c2w0 is None:
             raise ValueError("the distilled models need the camera pose (cam_to_world)")
         c2w0 = np.asarray(c2w0, np.float64).reshape(1, 4, 4)
-        v0 = RI.view(rgb0[None], depth=None if depth0 is None else np.asarray(depth0, np.float32)[None], normal=None,
-                     iid=None if ids0 is None else np.asarray(ids0, np.uint8)[None], focal=focal, c2w=c2w0,
-                     times=np.array([time0], np.float64), static=bool(static), camera=True)
+        nat = native or dict(rgb=rgb0, depth=depth0, ids=ids0, focal=focal)
+        v0 = RI.view(np.asarray(nat["rgb"])[None],
+                     depth=None if nat["depth"] is None else np.asarray(nat["depth"], np.float32)[None], normal=None,
+                     iid=None if nat["ids"] is None else np.asarray(nat["ids"], np.uint8)[None], focal=nat["focal"],
+                     c2w=c2w0, times=np.array([time0], np.float64), static=bool(static), camera=True)
         v0["name"] = name
         batch, _, info = RI.build_batch([v0], str(refs_folder), short_side=min(H, W), max_refs=max_refs,
                                         aligned=aligned, infill=infill, convention=convention)

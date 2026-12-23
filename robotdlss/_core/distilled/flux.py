@@ -41,7 +41,8 @@ def _ln(x):
 
 
 def _rms(d: int) -> nn.Module:
-    return nn.RMSNorm(d, eps=1e-6, elementwise_affine=True)
+    """FLUX.2's q / k RMSNorm; its weights stay bfloat16 at every speed setting (as in the full model's frozen head)."""
+    return nn.RMSNorm(d, eps=1e-6, elementwise_affine=True, dtype=torch.bfloat16)
 
 
 class DoubleBlock(nn.Module):

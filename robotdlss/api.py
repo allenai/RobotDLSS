@@ -168,7 +168,7 @@ class Stream:
             if hw != tuple(self.size):
                 raise ValueError(f"torch inputs must have the output size {self.size} (h, w), got {hw}")
             frame = (rgb_t, depth, ids, self._pose(cam_to_world))
-            first = None
+            first = native = None
             if self.frames == 0:
                 rgb0 = rgb_t.permute(1, 2, 0)
                 rgb0 = rgb0 if rgb0.dtype == torch.uint8 else (rgb0.float().clamp(0, 1) * 255).round().to(torch.uint8)
@@ -182,12 +182,15 @@ class Stream:
                               self.focal, self.size)
             frame = (r[0], d[0], None if i is None else i[0], self._pose(cam_to_world))
             first = (r[0], d[0], None if i is None else i[0], f)
+            native = dict(rgb=rgb, depth=np.asarray(depth, np.float32), ids=None if ids is None else np.asarray(ids),
+                          focal=self.focal)
         if self.frames == 0:
             c2w0 = frame[3].cpu().numpy() if isinstance(frame[3], torch.Tensor) else frame[3]
             c2w0 = np.asarray(c2w0, np.float64)
             self.info = self._rt.reset(first[0], first[1], first[2], first[3], c2w0, self.references, name=self.name,
                                        static=self.static, convention=self.convention, max_refs=self.max_refs,
-                                       aligned=self.aligned, infill=self.infill, time0=t, memory=self.memory)
+                                       aligned=self.aligned, infill=self.infill, time0=t, memory=self.memory,
+                                       native=native)
         out = self._rt.step(*frame, t=t)
         self.frames += 1
         u8 = (out.permute(1, 2, 0) * 255).round().to(torch.uint8)
@@ -367,7 +370,9 @@ class RobotDLSS:
                 buckets.append(list(hw))
             info = rt.reset(rgb[0], depth[0], None if ids is None else ids[0], focal, c2w[0], str(references),
                             name=name, static=v.static, convention=convention, max_refs=max_refs, aligned=aligned,
-                            infill=infill, time0=float(times[0]), memory=memory, context=temporal)
+                            infill=infill, time0=float(times[0]), memory=memory, context=temporal,
+                            native=dict(rgb=np.asarray(v.rgb[0]), depth=np.asarray(v.depth[0], np.float32),
+                                        ids=None if v.ids is None else np.asarray(v.ids[0]), focal=v.focal))
             dev = self.device
             pin = dev.type == "cuda"
             out = torch.empty((T, *hw, 3), dtype=torch.uint8, pin_memory=pin)
