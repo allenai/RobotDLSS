@@ -1,0 +1,423 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Distilled models · RobotDLSS docs</title>
+<meta name="description" content="After this page you can choose between the full RobotDLSS model and the three distilled models, render a clip with a distilled model, and render one camera frame by frame inside a control loop.">
+<meta name="color-scheme" content="light dark">
+<link rel="icon" href="../../static/img/favicon.ico?v=804000a5" sizes="48x48">
+<link rel="icon" href="../../static/img/favicon.svg?v=491abe92" type="image/svg+xml">
+<link rel="apple-touch-icon" href="../../static/img/apple-touch-icon.png?v=ebcd37d4">
+<script>try{var t=localStorage.getItem('rd-theme');if(t==='light'||t==='dark')document.documentElement.dataset.theme=t}catch(e){}</script>
+<link rel="stylesheet" href="../../static/css/site.css?v=24a5df71">
+<link rel="alternate" type="text/markdown" href="../distilled.md" title="This page as Markdown">
+</head>
+<body class="is-docs">
+<a class="skip" href="#main">Skip to content</a>
+<header class="nav">
+  <div class="nav-in">
+    <a class="brand" href="../../" aria-label="RobotDLSS home">
+      <img class="brand-mark" src="../../static/img/logo_mark.svg?v=491abe92" width="26" height="26" alt="">
+      <span>Robot<span class="brand-dlss">DLSS</span></span>
+    </a>
+    <nav aria-label="Main">
+      <a class="nav-opt" href="../../#showcase">Showcase</a>
+      <a class="nav-opt" href="../../#applications">Applications</a>
+      <a href="../../docs/" aria-current="true">Docs</a>
+      <a href="https://github.com/allenai/RobotDLSS" rel="noopener">Code</a>
+    </nav>
+    <button type="button" class="theme" data-theme-toggle aria-label="Switch theme">
+      <svg class="i-sun" viewBox="0 0 24 24" width="18" height="18" aria-hidden="true"><circle cx="12" cy="12" r="4.2" fill="none" stroke="currentColor" stroke-width="1.8"/><path d="M12 2.5v2.5M12 19v2.5M2.5 12H5M19 12h2.5M5.3 5.3l1.8 1.8M16.9 16.9l1.8 1.8M5.3 18.7l1.8-1.8M16.9 7.1l1.8-1.8" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/></svg>
+      <svg class="i-moon" viewBox="0 0 24 24" width="18" height="18" aria-hidden="true"><path d="M20 14.2A8 8 0 0 1 9.8 4a8 8 0 1 0 10.2 10.2z" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"/></svg>
+    </button>
+  </div>
+</header>
+<main id="main">
+<div class="docs">
+  <aside class="docs-side">
+    <details class="docs-menu" open>
+      <summary>Documentation</summary>
+      <nav aria-label="Documentation">
+        <ul>
+          <li><a href="../">Documentation</a></li>
+          <li><a href="../quickstart/">Quickstart</a></li>
+          <li><a href="../inputs/">Inputs: the clip folder and the View fields</a></li>
+          <li><a href="../references/">Reference photos</a></li>
+          <li><a href="../new-scene/">A new real scene</a></li>
+          <li><a href="../examples/">Example scenes</a></li>
+          <li><a href="../tips/">Tips and failure modes</a></li>
+          <li><a href="../distilled/" aria-current="page">Distilled models</a></li>
+          <li><a href="../python-api/">Python API</a></li>
+          <li><a href="../cli/">Command line</a></li>
+          <li><a href="../data/">The RobotDLSS-MolmoSpaces dataset</a></li>
+          <li><a href="../rerender/">Re-render a MuJoCo dataset</a></li>
+          <li><a href="../troubleshooting/">Troubleshooting</a></li>
+        </ul>
+        <p class="docs-side-foot"><a href="../../llms.txt">llms.txt</a> · <a href="../../llms-full.txt">llms-full.txt</a></p>
+      </nav>
+    </details>
+  </aside>
+
+  <article class="docs-main">
+    <div class="docs-tools">
+      <button type="button" class="tool" data-copy-md="../distilled.md">Copy page as Markdown</button>
+      <a class="tool" href="../distilled.md">View as Markdown</a>
+    </div>
+    <h1>Distilled models</h1>
+    <div class="prose">
+<p>After this page you can choose between the full RobotDLSS model and the three distilled models, render a clip with a
+distilled model, and render one camera frame by frame inside a control loop.</p>
+<h2 id="what-the-distilled-models-are">What the distilled models are <a class="header-anchor" href="#what-the-distilled-models-are">#</a></h2>
+<p>The full RobotDLSS model renders about 7 to 12 frames per second on an H100. That is fast enough to convert datasets,
+but too slow to sit inside a simulation loop that a policy or a person interacts with. The distilled models fill that
+gap. Each one is a smaller network that was trained to reproduce the full model's output: the full model rendered the
+training clips, and the smaller network learned to match those renders, together with real ground-truth frames where
+the training data has them. This training method is called distillation.</p>
+<p>The three variants are three sizes of the same design. The letter is the size: <code>distilled-l</code> (large) keeps the most
+of the full model and comes closest to its frames, <code>distilled-s</code> (small) is the fastest, and <code>distilled-m</code> (medium)
+lies in between. The frame rates measured on each GPU are in the <a href="#speed">speed table</a> below.</p>
+<div class="table-wrap"><table>
+<thead>
+<tr>
+<th>variant</th>
+<th>size</th>
+<th>parameters</th>
+<th>file</th>
+<th>internal resolution</th>
+<th>what is smaller than in the full model</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>distilled-l</code></td>
+<td>large: the closest to the full model</td>
+<td>1.15B</td>
+<td>2.35 GB</td>
+<td>3/4 of the output size</td>
+<td>10 of 24 DINOv3 layers, 8 of 18 backbone blocks, 11 of 25 rendering blocks with 20 instead of 24 attention heads</td>
+</tr>
+<tr>
+<td><code>distilled-m</code></td>
+<td>medium</td>
+<td>0.84B</td>
+<td>1.72 GB</td>
+<td>3/4 of the output size</td>
+<td>8 DINOv3 layers, 6 backbone blocks, 8 rendering blocks with 20 heads</td>
+</tr>
+<tr>
+<td><code>distilled-s</code></td>
+<td>small: the fastest</td>
+<td>0.63B</td>
+<td>1.30 GB</td>
+<td>1/2 of the output size</td>
+<td>6 DINOv3 layers, 4 backbone blocks, 7 rendering blocks with 16 heads</td>
+</tr>
+</tbody>
+</table></div>
+<p>For comparison, the full model has 1.19B trained parameters (4.8 GB) and uses the 4B-parameter FLUX.2 [klein]
+transformer, which is downloaded separately. In all three distilled models the MLPs are narrower as well.</p>
+<p>What stays the same:</p>
+<ul>
+<li>the inputs: simulated RGB, depth, instance ids, camera poses and 1 to 8 reference photos, in the same formats
+(<a href="../inputs/">inputs.md</a>, <a href="../references/">references.md</a>);</li>
+<li>the reference reading: every patch of the simulated frame reads its appearance from the reference photos;</li>
+<li>the anchor: every frame reads the first output frame;</li>
+<li>the long-term memory of earlier output frames per camera (<a href="../tips/#long-clips">tips.md</a>);</li>
+<li>any aspect ratio, as with the full model.</li>
+</ul>
+<p>What is different:</p>
+<ul>
+<li>The previous output frame. <code>distilled-l</code> reads it on every frame, as the full model does. <code>distilled-m</code> updates
+this context only on every fourth frame and reuses it in between. <code>distilled-s</code> does not read it at all and relies
+on the anchor and the long-term memory; this makes it faster, but it flickers more on some clips.</li>
+<li>The FLUX.2 [klein] VAE is replaced by a small encoder and decoder, and the picture is rendered at the internal
+resolution, then brought to the output size by a small upsampling network that takes the simulated frame as a
+guide for edges. FLUX.2 [klein] does not have to be downloaded.</li>
+<li>One camera at a time. <code>render</code> still accepts several cameras, but renders them one after another, without the
+joint attention between cameras of the full model.</li>
+<li>Depth and camera poses are required for every frame. Instance ids are optional but recommended. <code>View.normal</code> is
+not used: normals are computed from depth on the GPU.</li>
+<li><code>reanchor_every_s</code> and <code>pad_to</code> are not used.</li>
+</ul>
+<h2 id="quality">Quality <a class="header-anchor" href="#quality">#</a></h2>
+<p>The distilled models are less faithful than the full model. They follow the simulated geometry closely and take
+colours and materials from the reference photos, but fine textures from the photos (print on boxes, wood grain,
+cloth) are softer, and regions that are filled in from the photos alone (pixels without geometry) are less detailed.
+The smaller the variant, the larger the gap.</p>
+<p>Measured on the comparison set of the paper's main table. Every clip is center-cropped to a square and resized to
+512 x 512, video clips are rendered frame by frame, and scores are computed on valid pixels, so the full model's
+numbers differ from the paper's. Static: real clips from static cameras; Motion: real clips with moving cameras and
+objects; Sim: held-out simulated targets. LPIPS: lower is better; PSNR: higher is better; R_warp: 1 means as stable
+as the real video, larger means flicker.</p>
+<div class="table-wrap"><table>
+<thead>
+<tr>
+<th>model</th>
+<th>Static LPIPS</th>
+<th>Static PSNR</th>
+<th>Motion LPIPS</th>
+<th>Motion PSNR</th>
+<th>Sim LPIPS</th>
+<th>Sim PSNR</th>
+<th>FID</th>
+<th>R_warp, static cameras</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>full model</td>
+<td>0.182</td>
+<td>20.09 dB</td>
+<td>0.369</td>
+<td>15.94 dB</td>
+<td>0.152</td>
+<td>25.97 dB</td>
+<td>92.9</td>
+<td>0.66</td>
+</tr>
+<tr>
+<td><code>distilled-l</code></td>
+<td>0.191</td>
+<td>19.72 dB</td>
+<td>0.399</td>
+<td>15.23 dB</td>
+<td>0.195</td>
+<td>23.42 dB</td>
+<td>97.6</td>
+<td>0.82</td>
+</tr>
+<tr>
+<td><code>distilled-m</code></td>
+<td>0.197</td>
+<td>19.52 dB</td>
+<td>0.408</td>
+<td>15.05 dB</td>
+<td>0.209</td>
+<td>22.48 dB</td>
+<td>103.1</td>
+<td>0.99</td>
+</tr>
+<tr>
+<td><code>distilled-s</code></td>
+<td>0.221</td>
+<td>19.12 dB</td>
+<td>0.440</td>
+<td>14.87 dB</td>
+<td>0.260</td>
+<td>20.86 dB</td>
+<td>112.8</td>
+<td>1.71</td>
+</tr>
+<tr>
+<td>simulated frame as is (for reference)</td>
+<td>0.536</td>
+<td>12.40 dB</td>
+<td>0.547</td>
+<td>13.46 dB</td>
+<td>0.436</td>
+<td>11.55 dB</td>
+<td>180.8</td>
+<td>0.26</td>
+</tr>
+</tbody>
+</table></div>
+<p>On real frames <code>distilled-l</code> is 0.4 to 0.7 dB below the full model, <code>distilled-m</code> 0.6 to 0.9 dB and <code>distilled-s</code>
+about 1 dB. On simulated targets the gap is larger (2.6, 3.5 and 5.1 dB). The R_warp of <code>distilled-s</code> comes mostly
+from clips with simulated targets; on the static real cameras it is close to the full model's. The model card lists
+all conditions of the comparison, including diverse robots and background in-fill.</p>
+<p>A known case: in the DuoBench example clip (<a href="../examples/">examples.md</a>), two green mats on the table are rendered as
+part of the wooden table top by <code>distilled-l</code> and <code>distilled-m</code>, and faint and partly see-through by <code>distilled-s</code>,
+while the full model renders them as mats. Check flat objects such as mats or cloths against the full model's output.</p>
+<p>Use the full model when quality matters more than speed, for example to convert a dataset for policy training.
+Use a distilled model when the renderer has to keep up with a running simulation: closed-loop policy evaluation,
+interactive tools, or quick previews of a scene setup.</p>
+<h2 id="speed">Speed <a class="header-anchor" href="#speed">#</a></h2>
+<p>One camera, frame by frame, with depth, poses and instance ids, the long-term memory on, inputs and outputs already
+on the GPU, speed <code>fast</code>, median over a 265-frame clip after a warm-up pass:</p>
+<div class="table-wrap"><table>
+<thead>
+<tr>
+<th>model</th>
+<th>L40S, 512 x 512</th>
+<th>L40S, 448 x 256</th>
+<th>H100, 512 x 512</th>
+<th>H100, 448 x 256</th>
+<th>GPU memory, 512 x 512</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>full model</td>
+<td>311 ms (3.2 FPS)</td>
+<td>not measured</td>
+<td>145 ms (6.9 FPS)</td>
+<td>85 ms (11.8 FPS)</td>
+<td>about 20 GiB</td>
+</tr>
+<tr>
+<td><code>distilled-l</code></td>
+<td>22.9 ms (44 FPS)</td>
+<td>13.8 ms (72 FPS)</td>
+<td>16.1 ms (62 FPS)</td>
+<td>10.5 ms (95 FPS)</td>
+<td>about 3 GiB</td>
+</tr>
+<tr>
+<td><code>distilled-m</code></td>
+<td>14.4 ms (69 FPS)</td>
+<td>9.0 ms (111 FPS)</td>
+<td>11.2 ms (89 FPS)</td>
+<td>7.4 ms (135 FPS)</td>
+<td>about 2.5 GiB</td>
+</tr>
+<tr>
+<td><code>distilled-s</code></td>
+<td>7.6 ms (131 FPS)</td>
+<td>6.0 ms (166 FPS)</td>
+<td>6.2 ms (160 FPS)</td>
+<td>5.2 ms (192 FPS)</td>
+<td>about 2 GiB</td>
+</tr>
+</tbody>
+</table></div>
+<!-- Measured 2026-12-23 and 2026-12-24 in a fresh install of this package (TensorRT 10.16, FP8 on), DuoBench head
+     camera, median of frames 40-265 of a second pass. -->
+<p>On the H100, FP8 saves only 2 to 4 percent: without it, the three models take 16.8, 11.4 and 6.4 ms at 512 x 512.</p>
+<p>The first frame of a clip takes longer (it renders the anchor), and the first clip of a new picture size warms up;
+see below. Copying frames between the CPU and the GPU is extra: pass GPU tensors to <code>Stream.step</code> when your
+simulator renders on the GPU.</p>
+<h3 id="speed-settings">Speed settings <a class="header-anchor" href="#speed-settings">#</a></h3>
+<p>The <code>speed</code> argument of <code>from_pretrained</code> (and <code>--speed</code> of the command line) means the following for the distilled
+models:</p>
+<div class="table-wrap"><table>
+<thead>
+<tr>
+<th><code>speed</code></th>
+<th>what it does</th>
+<th>warm-up of the first clip of a new size</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>&quot;fast&quot;</code></td>
+<td>the whole frame compiled with <code>torch.compile</code> and replayed as one CUDA graph; FP8 matrix multiplications on GPUs that support them (compute capability 8.9 or newer: L40S, RTX 40 series, H100, B200); TensorRT for the small convolutional networks when the <code>tensorrt</code> extra is installed</td>
+<td>2 to 5 minutes, plus 2 to 4 minutes once per GPU model and size for the TensorRT engines (cached in <code>~/.cache/robotdlss</code>)</td>
+</tr>
+<tr>
+<td><code>&quot;balanced&quot;</code></td>
+<td>the frame replayed as one CUDA graph, bfloat16</td>
+<td>a few seconds</td>
+</tr>
+<tr>
+<td><code>&quot;exact&quot;</code></td>
+<td>eager PyTorch, bfloat16</td>
+<td>none</td>
+</tr>
+<tr>
+<td><code>&quot;reference&quot;</code></td>
+<td>eager PyTorch, float32; also runs on the CPU (slowly), for tests</td>
+<td>none</td>
+</tr>
+</tbody>
+</table></div>
+<p>Install the optional TensorRT support (TensorRT 10; 10.13 tested) with:</p>
+<pre><code class="language-bash">uv pip install -e &quot;.[video,tensorrt]&quot;
+</code></pre>
+<p>Without it, or when an engine cannot be built, <code>&quot;fast&quot;</code> runs these networks in PyTorch and prints a note.</p>
+<h2 id="render-a-clip">Render a clip <a class="header-anchor" href="#render-a-clip">#</a></h2>
+<p>Command line:</p>
+<pre><code class="language-bash">robotdlss render examples/lab_clip --out out/lab_clip_distilled --variant distilled-l --speed balanced
+</code></pre>
+<p>Python:</p>
+<pre><code class="language-python">from robotdlss import RobotDLSS, load_clip
+
+model = RobotDLSS.from_pretrained(variant=&quot;distilled-l&quot;, speed=&quot;fast&quot;)
+res, info = model.render_clip(&quot;examples/lab_clip&quot;, &quot;out/lab_clip_distilled&quot;)
+</code></pre>
+<p>The output size follows <code>short_side</code> as with the full model (<a href="../inputs/#output-size">inputs.md</a>). The first use
+downloads only the variant's folder of the model repository (<code>distilled-l/config.json</code> and
+<code>distilled-l/model.safetensors</code>, 2.35 GB; <code>distilled-m</code> 1.72 GB, <code>distilled-s</code> 1.30 GB).</p>
+<h2 id="render-frame-by-frame">Render frame by frame <a class="header-anchor" href="#render-frame-by-frame">#</a></h2>
+<p><code>open_stream</code> starts a session for one camera; <code>step</code> renders one frame and returns it at once. The first call of
+<code>step</code> prepares the references against that frame, so pass the clip's first frame first.</p>
+<pre><code class="language-python">from robotdlss import RobotDLSS
+
+model = RobotDLSS.from_pretrained(variant=&quot;distilled-l&quot;, speed=&quot;fast&quot;)
+stream = model.open_stream(references=&quot;my_scene/refs&quot;, focal=fx, name=&quot;front&quot;, convention=&quot;opencv&quot;,
+                           short_side=256)
+for t in range(steps):
+    rgb, depth, ids, c2w = sim.render(&quot;front&quot;)           # (H, W, 3) uint8, (H, W) m, (H, W) uint8, (4, 4)
+    frame = stream.step(rgb, depth, ids, c2w, time=t / fps)   # (h, w, 3) uint8
+    action = policy(frame)
+    sim.step(action)
+</code></pre>
+<ul>
+<li>NumPy inputs of any size are centre-cropped to the output aspect ratio and resized on the CPU.</li>
+<li>Torch tensors on the GPU are used as they are and must already have the output size, <code>stream.size</code>, or
+<code>robotdlss.render_size(H, W, short_side)</code> before the first frame. With <code>output=&quot;torch&quot;</code> the frame stays on the
+GPU as well. This is the fastest path.</li>
+<li><code>time</code> is the frame's time in seconds. The memory stores a frame about every second, or when the camera has moved
+or turned noticeably, so pass the actual capture times.</li>
+<li>One stream per loaded model at a time: <code>open_stream</code> ends the previous stream. To render several cameras, load the
+model once per camera.</li>
+</ul>
+<h2 id="choosing-a-variant">Choosing a variant <a class="header-anchor" href="#choosing-a-variant">#</a></h2>
+<ol>
+<li>Start with <code>distilled-l</code>: it is the closest to the full model and the most stable from frame to frame.</li>
+<li>If your loop needs more frames per second, try <code>distilled-m</code>, then <code>distilled-s</code>, and compare the frames. Watch
+for flicker with <code>distilled-s</code>.</li>
+<li>Lower <code>short_side</code> before you pick a smaller variant: 448 x 256 is 1.2 to 1.7 times faster than 512 x 512.</li>
+</ol>
+<h2 id="licence">Licence <a class="header-anchor" href="#licence">#</a></h2>
+<p>The distilled weights were trained from the full model and contain parts derived from DINOv3 ViT-L/16 (fine-tuned
+backbone layers) and from FLUX.2 [klein] 4B (rendering blocks and decoder initialised from its weights). The DINOv3
+License applies to the DINOv3-derived parts, as for the full model; the FLUX.2 [klein] 4B parts come from
+weights released under Apache-2.0. See <code>NOTICE</code> and the model card.</p>
+
+    </div>
+    <nav class="docs-pager" aria-label="Previous and next page">
+<a class="prev" href="../tips/"><span>Previous</span>Tips and failure modes</a><a class="next" href="../python-api/"><span>Next</span>Python API</a>    </nav>
+  </article>
+
+  <aside class="docs-toc" aria-label="On this page">
+    <p>On this page</p>
+    <ul>
+      <li><a href="#what-the-distilled-models-are">What the distilled models are</a>
+      </li>
+      <li><a href="#quality">Quality</a>
+      </li>
+      <li><a href="#speed">Speed</a>
+        <ul><li><a href="#speed-settings">Speed settings</a></li></ul>
+      </li>
+      <li><a href="#render-a-clip">Render a clip</a>
+      </li>
+      <li><a href="#render-frame-by-frame">Render frame by frame</a>
+      </li>
+      <li><a href="#choosing-a-variant">Choosing a variant</a>
+      </li>
+      <li><a href="#licence">Licence</a>
+      </li>
+    </ul>
+  </aside>
+</div>
+</main>
+<footer class="foot">
+  <div class="foot-in">
+    <p class="foot-links">
+      <a href="../../docs/">Docs</a>
+      <a href="https://github.com/allenai/RobotDLSS" rel="noopener">Code</a>
+      <a href="https://huggingface.co/allenai/RobotDLSS" rel="noopener">Model</a>
+      <a href="https://huggingface.co/datasets/allenai/RobotDLSS-MolmoSpaces" rel="noopener">Data</a>
+      <a href="../../llms.txt">llms.txt</a>
+    </p>
+    <p>DLSS is a trademark of NVIDIA Corporation. This project is not affiliated with or endorsed by NVIDIA.</p>
+  </div>
+</footer>
+<script src="../../static/js/site.js?v=2869eced" defer></script>
+<script>
+  /* the docs menu is a <details>: open on wide screens, collapsed on phones */
+  (function () { var d = document.querySelector('.docs-menu'); if (d && window.matchMedia('(max-width: 900px)').matches) d.removeAttribute('open'); })();
+</script>
+</body>
+</html>

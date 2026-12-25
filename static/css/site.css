@@ -121,6 +121,16 @@ code, pre, kbd { font-family: var(--mono); font-size: .9em; }
 .btn.is-arxiv:hover { background: #8f1515; border-color: #8f1515; }
 .btn.is-disabled { color: var(--muted); background: transparent; border-style: dashed; cursor: not-allowed; }
 .hero-media { margin-top: clamp(26px, 3.2vw, 40px); }
+/* notice above the title (site.toml [news]) */
+.news { margin: 0 auto clamp(16px, 2.4vw, 26px); width: fit-content; max-width: min(100%, 46rem); padding: 8px 18px; border-radius: 16px; background: var(--accent-soft);
+  font-size: .93rem; line-height: 1.5; text-wrap: balance; }
+.news a { font-weight: 600; }
+.news strong { font-weight: 680; }
+.news-link { white-space: nowrap; text-decoration: none; }
+.news-link:hover { text-decoration: underline; }
+.news-link svg { vertical-align: -3px; }
+.news-tag { display: inline-block; margin-right: 4px; padding: 1px 8px; border-radius: 999px; background: var(--accent);
+  color: var(--accent-ink); font-size: .74rem; font-weight: 700; letter-spacing: .03em; vertical-align: 1px; }
 .hero-hint { margin: 14px 0 0; color: var(--muted); font-size: .88rem; }
 @media (max-width: 560px) { .authors { font-size: .94rem; gap: 0 16px; } .affils { font-size: .84rem; gap: 8px 18px; } .btn { min-height: 42px; padding: 0 16px; } }
 
@@ -145,6 +155,8 @@ code, pre, kbd { font-family: var(--mono); font-size: .9em; }
 .paper-fig { margin: clamp(22px, 3vw, 36px) 0 0; }
 .paper-fig img { display: block; width: 100%; background: #fff; border-radius: 18px; border: 1px solid var(--border); padding: clamp(10px, 2vw, 26px); }
 .paper-fig figcaption { color: var(--muted); font-size: .9rem; margin-top: 12px; text-align: center; }
+.clip-fig { margin-bottom: 0; }
+.clip-fig video { display: block; width: 100%; height: auto; border-radius: 14px; border: 1px solid var(--border); background: #032629; }
 .rd-cap { color: var(--muted); font-size: .9rem; margin-top: 12px; text-align: center; }
 .textlink { display: inline-flex; align-items: center; gap: 6px; font-weight: 580; text-decoration: none; }
 .textlink:hover { text-decoration: underline; }
@@ -170,6 +182,7 @@ code, pre, kbd { font-family: var(--mono); font-size: .9em; }
 /* --------------------------------------------------------------------------------------------------- tables */
 .table-wrap { overflow-x: auto; margin-top: 1.8em; border: 1px solid var(--border); border-radius: 12px; background: var(--surface); }
 .duo .table-wrap { margin-top: 0; }
+.table-note { color: var(--muted); font-size: .88rem; margin: .7em 0 1.4em; }
 table { border-collapse: collapse; width: 100%; font-size: .93rem; }
 caption { caption-side: bottom; text-align: left; color: var(--muted); font-size: .86rem; padding: 10px 14px 12px; border-top: 1px solid var(--border); }
 th, td { padding: 8px 14px; text-align: left; white-space: nowrap; }

@@ -10,7 +10,7 @@
 <link rel="icon" href="static/img/favicon.svg?v=491abe92" type="image/svg+xml">
 <link rel="apple-touch-icon" href="static/img/apple-touch-icon.png?v=ebcd37d4">
 <script>try{var t=localStorage.getItem('rd-theme');if(t==='light'||t==='dark')document.documentElement.dataset.theme=t}catch(e){}</script>
-<link rel="stylesheet" href="static/css/site.css?v=c4ceae40">
+<link rel="stylesheet" href="static/css/site.css?v=24a5df71">
 <link rel="preload" as="image" href="media/hero_reel.jpg?v=14dfad9c">
 </head>
 <body class="is-home">
@@ -26,6 +26,7 @@
       <a class="nav-opt" href="#showcase" data-spy>Showcase</a>
       <a class="nav-opt" href="#control" data-spy>Appearance control</a>
       <a class="nav-opt" href="#applications" data-spy>Applications</a>
+      <a class="nav-opt" href="#distilled" data-spy>Distilled</a>
       <a class="nav-opt" href="#limitations" data-spy>Limitations</a>
       <a class="nav-cta" href="#use" data-spy>Get started</a>
     </nav>
@@ -38,6 +39,8 @@
 <main id="main">
 <section class="hero">
   <div class="wrap">
+    <p class="news"><span class="news-tag">New</span> <a href="#distilled"><strong>RobotDLSS Distilled</strong></a>: three smaller models (S, M, L) at 44 to 131 frames per second on one L40S. <a class="news-link" href="docs/distilled/">Use the distilled models&nbsp;<svg viewBox="0 0 20 20" width="16" height="16" aria-hidden="true"><path d="M4 10h11M11 5.5l4.5 4.5-4.5 4.5" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"/></svg>
+</a></p>
     <h1>RobotDLSS</h1>
     <p class="hero-sub">Sim-to-Real Rendering from Reference Images</p>
     <p class="hero-tag">Give it a simulated robot video and a few photos of your real scene. RobotDLSS renders photorealistic video in which every pixel stays where the simulator put it.</p>
@@ -409,6 +412,39 @@
   </div>
 </section>
 
+<section class="sec" id="distilled">
+  <div class="wrap">
+    <header class="sec-head">
+      <p class="eyebrow">Distilled models</p>
+      <h2>Fast enough for the simulation loop</h2>
+      <p class="lead">RobotDLSS Distilled comes in three sizes, L, M and S. Distilled from RobotDLSS, they render one camera frame by frame at 44 to 131 frames per second on one L40S at 512 × 512. They read the same reference photos, keep the long-term memory, and trade some detail for speed.</p>
+    </header>
+    <figure class="paper-fig clip-fig">
+      <video src="static/video/distilled.mp4?v=d4021572" poster="static/video/distilled.jpg?v=9e420932" width="1600" height="660" muted loop playsinline controls preload="metadata" data-autoplay
+             aria-label="Four clips with the simulator input, RobotDLSS Distilled L and the full RobotDLSS model side by side, then three clips with RobotDLSS Distilled S, M and L side by side."></video>
+      <figcaption>Seven clips: lab tabletops seen from the side, the front and the wrist, a humanoid robot in a kitchen scene and a robot hand. First RobotDLSS Distilled L next to the simulator input and the full model, then the three sizes S, M and L. Every frame is rendered one at a time from the same simulator input and reference photos; frame rates on one L40S at 512 × 512.</figcaption>
+    </figure>
+    <div class="table-wrap">
+      <table class="num">
+        <thead>
+          <tr><th>Model</th><th>FPS, L40S</th><th>FPS, H100</th><th>PSNR / LPIPS</th></tr>
+        </thead>
+        <tbody>
+          <!-- frames per second: one camera, 512 x 512, speed setting fast; PSNR / LPIPS: static cameras, 512 x 512 comparison of the model card -->
+          <tr><th scope="row">RobotDLSS</th><td>3.2</td><td>6.9</td><td>20.1 dB / 0.182</td></tr>
+          <tr><th scope="row">RobotDLSS Distilled L</th><td>44</td><td>62</td><td>19.7 dB / 0.191</td></tr>
+          <tr><th scope="row">RobotDLSS Distilled M</th><td>69</td><td>89</td><td>19.5 dB / 0.197</td></tr>
+          <tr><th scope="row">RobotDLSS Distilled S</th><td>131</td><td>160</td><td>19.1 dB / 0.221</td></tr>
+        </tbody>
+      </table>
+    </div>
+    <p class="table-note">Frames per second: one camera at 512 × 512, frame by frame, long-term memory on. PSNR / LPIPS: real clips from static cameras in the evaluation set of the paper, center-cropped to a square; higher PSNR and lower LPIPS are better.</p>
+    <p>Use them where the renderer has to keep up with a running simulation: closed-loop policy evaluation, interactive tools, quick previews of a new scene. Start with L, the closest to the full model; S is the fastest but flickers more on some clips. For training data, the full model gives the best frames. The distilled models come with the same package and the same weights repository; one switch selects them.</p>
+    <p><a class="textlink" href="docs/distilled/">Use the distilled models <svg viewBox="0 0 20 20" width="16" height="16" aria-hidden="true"><path d="M4 10h11M11 5.5l4.5 4.5-4.5 4.5" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"/></svg>
+</a></p>
+  </div>
+</section>
+
 <section class="sec band" id="limitations">
   <div class="wrap">
     <header class="sec-head">
@@ -424,7 +460,7 @@
       </li>
       <li>
         <h3>Speed</h3>
-        <p>The model runs below video frame rate. This is enough to render datasets and to evaluate policies; on-policy reinforcement learning needs a large rendering budget.</p>
+        <p>The full model runs below video frame rate. This is enough to render datasets and to evaluate policies; on-policy reinforcement learning needs a large rendering budget. The distilled models reach video frame rate with less detail.</p>
       </li>
       <li>
         <h3>Controllability</h3>
@@ -477,7 +513,7 @@
     <p>DLSS is a trademark of NVIDIA Corporation. This project is not affiliated with or endorsed by NVIDIA.</p>
   </div>
 </footer>
-<script src="static/js/site.js?v=f3ce6ebd" defer></script>
+<script src="static/js/site.js?v=2869eced" defer></script>
 <script src="static/js/compare.js?v=b7d6f76c" defer></script>
 </body>
 </html>

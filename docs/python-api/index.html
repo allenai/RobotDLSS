@@ -10,7 +10,7 @@
 <link rel="icon" href="../../static/img/favicon.svg?v=491abe92" type="image/svg+xml">
 <link rel="apple-touch-icon" href="../../static/img/apple-touch-icon.png?v=ebcd37d4">
 <script>try{var t=localStorage.getItem('rd-theme');if(t==='light'||t==='dark')document.documentElement.dataset.theme=t}catch(e){}</script>
-<link rel="stylesheet" href="../../static/css/site.css?v=c4ceae40">
+<link rel="stylesheet" href="../../static/css/site.css?v=24a5df71">
 <link rel="alternate" type="text/markdown" href="../python-api.md" title="This page as Markdown">
 </head>
 <body class="is-docs">
@@ -47,6 +47,7 @@
           <li><a href="../new-scene/">A new real scene</a></li>
           <li><a href="../examples/">Example scenes</a></li>
           <li><a href="../tips/">Tips and failure modes</a></li>
+          <li><a href="../distilled/">Distilled models</a></li>
           <li><a href="../python-api/" aria-current="page">Python API</a></li>
           <li><a href="../cli/">Command line</a></li>
           <li><a href="../data/">The RobotDLSS-MolmoSpaces dataset</a></li>
@@ -66,9 +67,9 @@
     <h1>Python API</h1>
     <div class="prose">
 <p>After this page you can call every public function of the <code>robotdlss</code> package with the right arguments.</p>
-<pre><code class="language-python">from robotdlss import RobotDLSS, View, Clip, load_clip, save_clip, save_outputs, __version__
+<pre><code class="language-python">from robotdlss import RobotDLSS, View, Stream, render_size, Clip, load_clip, save_clip, save_outputs, __version__
 </code></pre>
-<p>Version documented here: <code>0.2.1</code>. Array formats and conventions are defined in <a href="../inputs/">inputs.md</a>; this page
+<p>Version documented here: <code>0.3.0</code>. Array formats and conventions are defined in <a href="../inputs/">inputs.md</a>; this page
 lists signatures and behaviour.</p>
 <h2 id="view"><code>View</code> <a class="header-anchor" href="#view">#</a></h2>
 <p>One camera of a simulated clip.</p>
@@ -128,7 +129,8 @@ class View:
 <h2 id="robotdlssfrom_pretrained"><code>RobotDLSS.from_pretrained</code> <a class="header-anchor" href="#robotdlssfrom_pretrained">#</a></h2>
 <pre><code class="language-python">@classmethod
 def from_pretrained(cls, model: str = hub.MODEL_REPO, flux: str = hub.FLUX_REPO, device: str = &quot;cuda&quot;,
-                    speed: str = &quot;fast&quot;, revision: str | None = None, log=print) -&gt; &quot;RobotDLSS&quot;
+                    speed: str = &quot;fast&quot;, revision: str | None = None, log=print,
+                    variant: str = &quot;full&quot;) -&gt; &quot;RobotDLSS&quot;
 </code></pre>
 <p>Loads the renderer. Load it once per process; each <code>render</code> call is one clip.</p>
 <div class="table-wrap"><table>
@@ -163,6 +165,10 @@ def from_pretrained(cls, model: str = hub.MODEL_REPO, flux: str = hub.FLUX_REPO,
 <td><code>log</code></td>
 <td>function that receives progress lines. Default <code>print</code></td>
 </tr>
+<tr>
+<td><code>variant</code></td>
+<td><code>&quot;full&quot;</code> (the full model, default) or a distilled model: <code>&quot;distilled-l&quot;</code>, <code>&quot;distilled-m&quot;</code>, <code>&quot;distilled-s&quot;</code> (large, medium, small; <a href="../distilled/">distilled.md</a>). A distilled variant loads the subfolder <code>&lt;variant&gt;/</code> of <code>model</code> (a Hub id, a local copy of the repository, or the variant's folder itself); <code>flux</code> is not used</td>
+</tr>
 </tbody>
 </table></div>
 <div class="table-wrap"><table>
@@ -196,11 +202,16 @@ def from_pretrained(cls, model: str = hub.MODEL_REPO, flux: str = hub.FLUX_REPO,
 </tr>
 </tbody>
 </table></div>
-<p>Raises <code>ValueError</code> for an unknown <code>speed</code>, <code>FileNotFoundError</code> when model files are missing.
-Attributes of the returned object: <code>speed</code> (str), <code>device</code> (<code>torch.device</code>), <code>meta</code> (dict of metadata stored in the
-weights file).</p>
+<p>For the distilled variants the speeds mean: <code>&quot;fast&quot;</code> the whole frame compiled and replayed as one CUDA graph, FP8 on
+GPUs of compute capability 8.9 or newer, TensorRT for the small convolutional networks when the <code>tensorrt</code> extra is
+installed; <code>&quot;balanced&quot;</code> one CUDA graph per frame; <code>&quot;exact&quot;</code> eager bfloat16; <code>&quot;reference&quot;</code> eager float32 (also on the
+CPU, for tests) (<a href="../distilled/#speed-settings">distilled.md</a>).</p>
+<p>Raises <code>ValueError</code> for an unknown <code>speed</code> or <code>variant</code>, <code>FileNotFoundError</code> when model files are missing.
+Attributes of the returned object: <code>speed</code> (str), <code>variant</code> (str), <code>device</code> (<code>torch.device</code>), <code>meta</code> (dict of
+metadata stored in the weights file).</p>
 <pre><code class="language-python">model = RobotDLSS.from_pretrained(speed=&quot;balanced&quot;)
 model = RobotDLSS.from_pretrained(&quot;weights/robotdlss&quot;, &quot;weights/flux2-klein-4b&quot;, speed=&quot;fast&quot;)   # local folders
+model = RobotDLSS.from_pretrained(variant=&quot;distilled-l&quot;)                                         # a distilled model
 </code></pre>
 <h2 id="robotdlssrender"><code>RobotDLSS.render</code> <a class="header-anchor" href="#robotdlssrender">#</a></h2>
 <pre><code class="language-python">def render(self, views: list, references: str, fps: float | None = None, times=None, short_side: int = 256,
@@ -345,6 +356,10 @@ dictionary:</p>
 </tr>
 </tbody>
 </table></div>
+<p>With a distilled variant, <code>render</code> renders the views one after another, each streamed frame by frame (no joint
+attention between cameras); every view needs <code>depth</code> and <code>cam_to_world</code>; <code>normal</code>, <code>pad_to</code> and the padding are not
+used (<code>padded_to</code> equals <code>frames</code>); <code>temporal=False</code> renders every frame without context and memory;
+<code>reanchor_every_s</code> raises <code>ValueError</code>. <code>info</code> has the extra key <code>variant</code>.</p>
 <p>Raises <code>ValueError</code> when views differ in length, view names repeat, <code>cam_to_world</code> has a wrong shape, or
 <code>convention</code> is unknown.</p>
 <pre><code class="language-python">out, info = model.render(
@@ -353,6 +368,69 @@ dictionary:</p>
     references=&quot;my_clip/refs&quot;, fps=15, convention=&quot;opengl&quot;, short_side=256, return_info=True)
 front = out[&quot;front&quot;]          # (T, 256, 448, 3) uint8 for 16:9 input
 </code></pre>
+<h2 id="robotdlssopen_stream"><code>RobotDLSS.open_stream</code> <a class="header-anchor" href="#robotdlssopen_stream">#</a></h2>
+<pre><code class="language-python">def open_stream(self, references: str, focal: float | None = None, static: bool = False, name: str = &quot;camera0&quot;,
+                convention: str = &quot;opencv&quot;, short_side: int = 256, memory: bool = True, max_refs: int = 8,
+                aligned: bool = True, infill: bool = True, output: str = &quot;numpy&quot;) -&gt; Stream
+</code></pre>
+<p>Starts a frame-by-frame session of ONE camera. Distilled variants only (<code>ValueError</code> with the full model). The
+parameters mean what they mean for <code>View</code> and <code>render</code>; <code>focal</code> is in pixels of the frames passed to <code>step</code>.
+<code>output</code>: <code>&quot;numpy&quot;</code> returns frames as NumPy arrays, <code>&quot;torch&quot;</code> as uint8 tensors on the GPU. A model renders one
+stream at a time: opening a new stream ends the previous one, whose <code>step</code> then raises <code>RuntimeError</code>.</p>
+<h2 id="stream"><code>Stream</code> <a class="header-anchor" href="#stream">#</a></h2>
+<pre><code class="language-python">class Stream:
+    size: tuple | None          # (h, w) output size, known after the first step
+    info: dict | None           # references used, aligned frames, ... (set by the first step)
+    frames: int                 # frames rendered so far
+
+    def step(self, rgb, depth, ids=None, cam_to_world=None, time: float | None = None)
+    def memory_times(self) -&gt; list
+    def close(self) -&gt; None
+</code></pre>
+<p><code>step</code> renders one frame and returns <code>(h, w, 3)</code> uint8 at once. The first call starts the clip: the references are
+prepared against that frame and it becomes the anchor.</p>
+<div class="table-wrap"><table>
+<thead>
+<tr>
+<th>parameter</th>
+<th>meaning</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>rgb</code></td>
+<td><code>(H, W, 3)</code> uint8 (or a <code>(3, H, W)</code> / <code>(H, W, 3)</code> tensor)</td>
+</tr>
+<tr>
+<td><code>depth</code></td>
+<td><code>(H, W)</code> planar depth in metres; required</td>
+</tr>
+<tr>
+<td><code>ids</code></td>
+<td><code>(H, W)</code> uint8 instance ids, or <code>None</code></td>
+</tr>
+<tr>
+<td><code>cam_to_world</code></td>
+<td><code>(4, 4)</code> camera-to-world in the session's <code>convention</code>; required</td>
+</tr>
+<tr>
+<td><code>time</code></td>
+<td>the frame's time in seconds; default frame index / 30. The memory decides when to store a frame from these times</td>
+</tr>
+</tbody>
+</table></div>
+<p>NumPy inputs of any size are centre-cropped to the output aspect ratio and resized on the CPU (as <code>render</code> does).
+Torch tensors are used as they are, on their device, and must already have the output size
+(<code>render_size(H, W, short_side)</code>); otherwise <code>step</code> raises <code>ValueError</code>. <code>memory_times()</code> returns the times of the
+frames in the camera's long-term memory bank.</p>
+<pre><code class="language-python">stream = model.open_stream(&quot;my_scene/refs&quot;, focal=611.2, name=&quot;front&quot;, convention=&quot;opengl&quot;, output=&quot;torch&quot;)
+frame = stream.step(rgb_gpu, depth_gpu, ids_gpu, c2w_gpu, time=t)    # (h, w, 3) uint8 on the GPU
+</code></pre>
+<h2 id="render_size"><code>render_size</code> <a class="header-anchor" href="#render_size">#</a></h2>
+<pre><code class="language-python">def render_size(height: int, width: int, short_side: int = 256) -&gt; tuple
+</code></pre>
+<p>The output size <code>(h, w)</code> for an input picture: the short side is <code>short_side</code>, the long side follows the aspect
+ratio, rounded to a multiple of 16. <code>render_size(512, 896)</code> is <code>(256, 448)</code>.</p>
 <h2 id="robotdlssrelease"><code>RobotDLSS.release</code> <a class="header-anchor" href="#robotdlssrelease">#</a></h2>
 <pre><code class="language-python">def release(self) -&gt; None
 </code></pre>
@@ -476,16 +554,20 @@ FLUX_FILES = [&quot;model_index.json&quot;, &quot;transformer/*&quot;, &quot;vae
 
 def resolve_model(model: str = MODEL_REPO, revision: str | None = None) -&gt; tuple   # (config.json path, model.safetensors path)
 def resolve_flux(flux: str = FLUX_REPO) -&gt; str                                     # local diffusers folder
+def resolve_distilled(model: str = MODEL_REPO, variant: str = &quot;distilled-l&quot;, revision: str | None = None) -&gt; str
+                                                                                    # local folder of a distilled variant
 </code></pre>
 <p>Both accept a local folder or a Hub repository id and download only the listed files.
 Offline use: download on a machine with network access, copy the folders, pass them to <code>from_pretrained</code>.</p>
 <pre><code class="language-bash">hf download allenai/RobotDLSS config.json model.safetensors --local-dir weights/robotdlss
+hf download allenai/RobotDLSS --include &quot;distilled-l/*&quot; --local-dir weights/robotdlss      # a distilled model
 hf download black-forest-labs/FLUX.2-klein-4B --include &quot;model_index.json&quot; &quot;transformer/*&quot; &quot;vae/*&quot; &quot;scheduler/*&quot; --local-dir weights/flux2-klein-4b
 </code></pre>
 <h2 id="not-available-yet">Not available yet <a class="header-anchor" href="#not-available-yet">#</a></h2>
 <ul>
-<li><strong>A frame-by-frame online session for closed-loop use</strong> (planned). <code>render</code> takes a whole clip. To render inside
-a control loop today, call <code>render</code> with one-frame views, <code>temporal=False</code> and <code>pad_to=0</code>; frames are then
+<li><strong>A frame-by-frame session with the full model</strong> (planned). The distilled models have one: <code>open_stream</code>
+(<a href="../distilled/#render-frame-by-frame">distilled.md</a>). With the full model, <code>render</code> takes a whole clip; to render
+inside a control loop, call <code>render</code> with one-frame views, <code>temporal=False</code> and <code>pad_to=0</code>; frames are then
 independent and flicker (<a href="../tips/#not-available-yet">tips.md</a>).</li>
 <li><strong>Off-centre principal point, non-square pixels, lens distortion.</strong> Resample the images first.</li>
 <li><strong>Camera parameters for references</strong> other than <code>camera_of</code>.</li>
@@ -501,7 +583,7 @@ independent and flicker (<a href="../tips/#not-available-yet">tips.md</a>).</li>
 
     </div>
     <nav class="docs-pager" aria-label="Previous and next page">
-<a class="prev" href="../tips/"><span>Previous</span>Tips and failure modes</a><a class="next" href="../cli/"><span>Next</span>Command line</a>    </nav>
+<a class="prev" href="../distilled/"><span>Previous</span>Distilled models</a><a class="next" href="../cli/"><span>Next</span>Command line</a>    </nav>
   </article>
 
   <aside class="docs-toc" aria-label="On this page">
@@ -512,6 +594,12 @@ independent and flicker (<a href="../tips/#not-available-yet">tips.md</a>).</li>
       <li><a href="#robotdlssfrom_pretrained">RobotDLSS.from_pretrained</a>
       </li>
       <li><a href="#robotdlssrender">RobotDLSS.render</a>
+      </li>
+      <li><a href="#robotdlssopen_stream">RobotDLSS.open_stream</a>
+      </li>
+      <li><a href="#stream">Stream</a>
+      </li>
+      <li><a href="#render_size">render_size</a>
       </li>
       <li><a href="#robotdlssrelease">RobotDLSS.release</a>
       </li>
@@ -547,7 +635,7 @@ independent and flicker (<a href="../tips/#not-available-yet">tips.md</a>).</li>
     <p>DLSS is a trademark of NVIDIA Corporation. This project is not affiliated with or endorsed by NVIDIA.</p>
   </div>
 </footer>
-<script src="../../static/js/site.js?v=f3ce6ebd" defer></script>
+<script src="../../static/js/site.js?v=2869eced" defer></script>
 <script>
   /* the docs menu is a <details>: open on wide screens, collapsed on phones */
   (function () { var d = document.querySelector('.docs-menu'); if (d && window.matchMedia('(max-width: 900px)').matches) d.removeAttribute('open'); })();

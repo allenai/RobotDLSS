@@ -100,6 +100,16 @@
     });
   });
 
+  // short clips (video[data-autoplay]): play muted while on screen; with prefers-reduced-motion only on request
+  const still = window.matchMedia('(prefers-reduced-motion: reduce)');
+  document.querySelectorAll('video[data-autoplay]').forEach((v) => {
+    if (!('IntersectionObserver' in window)) return;
+    new IntersectionObserver((entries) => entries.forEach((e) => {
+      if (e.isIntersecting && !still.matches) v.play().catch(() => {});
+      else if (!e.isIntersecting) v.pause();
+    }), { threshold: 0.35 }).observe(v);
+  });
+
   // docs: copy the Markdown source of the page
   document.querySelectorAll('[data-copy-md]').forEach((btn) => {
     btn.addEventListener('click', async () => {
