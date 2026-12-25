@@ -11,7 +11,7 @@ Inputs: the simulator's RGB (plus optional depth, instance ids and camera poses)
 target scene, robot and objects.
 One forward step per frame: about 12 FPS for streamed video of one camera at 448 x 256 on one H100, with a long-term
 memory that keeps long videos consistent.
-Three smaller distilled models stream one camera frame by frame at 35 to 140 frames per second (512 x 512, one L40S),
+Three smaller distilled models stream one camera frame by frame at 44 to 131 frames per second (512 x 512, one L40S),
 for closed-loop use, with lower fidelity than the full model.
 Uses: turning simulated demonstrations into realistic training data for robot policies, and evaluating real-robot
 policies in simulation.
@@ -137,19 +137,21 @@ See [docs/tips.md](docs/tips.md#long-clips).
 ## Distilled models
 
 Three smaller models were distilled from the full model, in three sizes: `distilled-l` (large), `distilled-m`
-(medium) and `distilled-s` (small). They take the same inputs and keep the reference reading, the temporal context
-and the long-term memory, but render one camera at a time and need depth and camera poses for every frame. They are
-fast enough to run inside a simulation loop; their frames are less detailed than the full model's, and the smaller
-the model, the larger the gap.
+(medium) and `distilled-s` (small). They take the same inputs and keep the reference reading and the long-term
+memory, but render one camera at a time and need depth and camera poses for every frame. They are fast enough to run
+inside a simulation loop; their frames are less detailed than the full model's, and the smaller the model, the larger
+the gap.
 
-| model | L40S, 512 x 512 | H100, 512 x 512 | quality vs the full model |
-|---|---|---|---|
-| full model | 3.2 FPS | 6.9 FPS | reference |
-| `distilled-l` | 35 FPS | 58 FPS | [final numbers pending] |
-| `distilled-m` | 73 FPS | 95 FPS | [final numbers pending] |
-| `distilled-s` | 142 FPS | 171 FPS | [final numbers pending] |
+| model | L40S, 512 x 512 | H100, 512 x 512 | static cameras, PSNR / LPIPS | held-out simulation, PSNR / LPIPS |
+|---|---|---|---|---|
+| full model | 3.2 FPS | 6.9 FPS | 20.1 dB / 0.182 | 26.0 dB / 0.152 |
+| `distilled-l` | 44 FPS | 62 FPS | 19.7 dB / 0.191 | 23.4 dB / 0.195 |
+| `distilled-m` | 69 FPS | 89 FPS | 19.5 dB / 0.197 | 22.5 dB / 0.209 |
+| `distilled-s` | 131 FPS | 160 FPS | 19.1 dB / 0.221 | 20.9 dB / 0.260 |
 
-One camera, frame by frame, inputs and outputs on the GPU, speed `fast`, long-term memory on.
+Speed: one camera, frame by frame, inputs and outputs on the GPU, speed `fast`, long-term memory on. Quality: the
+comparison set of the paper's main table, center-cropped to 512 x 512; higher PSNR and lower LPIPS are better.
+Start with `distilled-l`; `distilled-s` is the fastest but flickers more on some clips.
 
 ```bash
 robotdlss render examples/lab_clip --out out/lab_clip_distilled --variant distilled-l
@@ -193,7 +195,7 @@ machines. See [docs/rerender.md](docs/rerender.md).
 | item | requirement |
 |---|---|
 | GPU | one NVIDIA GPU; about 17 GiB of GPU memory for one camera at 448 x 256; a 24 GB card or larger recommended. The distilled models need 2 to 3 GiB |
-| GPUs tested | H100 with this package; B200 and A100 with the same model code before it was packaged |
+| GPUs tested | H100 with this package; B200 and A100 with the same model code before it was packaged. The distilled models: L40S and H100 |
 | OS | Linux |
 | Python | 3.10 or newer; 3.12 tested |
 | PyTorch | 2.13.0, CUDA 12.9 build (`cu129`) tested |

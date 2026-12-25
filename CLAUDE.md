@@ -14,10 +14,11 @@ the target scene. This repository holds the inference package `robotdlss`, its d
 - A whole MuJoCo dataset: [docs/rerender.md](docs/rerender.md).
 - Frame by frame inside a running simulation or control loop: the distilled models, `open_stream` and `Stream.step`
   ([docs/distilled.md](docs/distilled.md)). They are faster and less detailed than the full model and render one
-  camera at a time.
+  camera at a time. Start with `distilled-l` (the closest to the full model); `distilled-s` is the fastest but
+  flickers more on some clips.
 - The condensed workflow is the Claude Code skill [skills/robotdlss/SKILL.md](skills/robotdlss/SKILL.md). To use it in
   another project, copy the folder to `.claude/skills/robotdlss/` there.
 - Do not invent functions or flags: the whole API is in [docs/python-api.md](docs/python-api.md) and
   [docs/cli.md](docs/cli.md).
-- GPU work needs one NVIDIA GPU with 17 GiB or more free. `robotdlss check` and all export and labelling work need no
-  GPU.
+- GPU work needs one NVIDIA GPU with 17 GiB or more free (the distilled models: about 3 GiB). `robotdlss check` and
+  all export and labelling work need no GPU.

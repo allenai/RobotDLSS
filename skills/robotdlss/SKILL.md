@@ -18,7 +18,7 @@ with its references and the reasons for them): `docs/examples.md`. Do not invent
 
 - The repositories are public: no Hugging Face login is needed. Never ask the user for a token; if they want one (for
   higher download limits), they run `hf auth login` in their own terminal.
-- GPU work needs one NVIDIA GPU with 17 GiB or more free (a 24 GB card or larger). `robotdlss check` and all export work need no GPU.
+- GPU work needs one NVIDIA GPU with 17 GiB or more free (a 24 GB card or larger; the distilled models need about 3 GiB). `robotdlss check` and all export work need no GPU.
 - Use `--speed balanced` for tests. Use `fast` only in a long-lived process with a fixed layout.
 - Look at pictures. `check.jpg` and the first rendered frames catch errors that no message reports.
 
@@ -236,4 +236,5 @@ The model follows the simulated geometry and copies the references. It does not 
 references. The full model renders whole clips; frame by frame in a control loop needs a distilled variant
 (`open_stream`). Text, transparent and deformable objects are weak points.
 Speed on one H100 at 448 x 256 with `fast`: about 12 FPS through `render()` for streamed video, plus CPU time for
-input preparation. Distilled models at 512 x 512 on one L40S: about 35, 73 and 142 frames per second.
+input preparation. Distilled models at 512 x 512 on one L40S: about 44, 69 and 131 frames per second
+(`distilled-l`, `-m`, `-s`); `distilled-s` flickers more on some clips.
